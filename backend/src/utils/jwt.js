@@ -1,4 +1,4 @@
-require('dotenv').config();
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 
 function generateToken(payload, expiresIn = '7d') {
@@ -19,7 +19,7 @@ function generateToken(payload, expiresIn = '7d') {
       }
       function generateVerificationToken() {
         // Create random 32-character string
-        return require('crypto').randomBytes(32).toString('hex');
+        return crypto.randomBytes(32).toString('hex');
       }
 
       module.exports = {
