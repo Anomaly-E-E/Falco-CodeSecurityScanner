@@ -1,0 +1,9 @@
+{
+  "sql_injection.py": [{ "cwe": "CWE-89", "line": 7 }],
+  "xss_innerhtml.js": [{ "cwe": "CWE-79", "line": 5 }],
+  "command_injection.js": [{ "cwe": "CWE-78", "line": 7 }],
+  "HardcodedPassword.java": [{ "cwe": "CWE-798", "line": 7 }],
+  "buffer_overflow.c": [{ "cwe": "CWE-120", "line": 6 }],
+  "insecure_pickle.py": [{ "cwe": "CWE-502", "line": 9 }],
+  "clean_sum.py": []
+}
