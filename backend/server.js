@@ -1,53 +1,43 @@
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const { testConnection } = require('./src/config/supabase');
+const { scanLimiter } = require('./src/Middleware/rateLimit');
 
-// Import routes
 const authRoutes = require('./src/routes/authRoutes');
 const scanRoutes = require('./src/routes/scanRoutes');
 
-
 const app = express();
 const PORT = process.env.PORT || 5000;
+const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
 
-// Middleware
 app.use(helmet());
-app.use(cors());
-app.use(express.json()); // Parse JSON bodies
-app.use(express.urlencoded({ extended: true })); // Parse form data
+app.use(cors({ origin: FRONTEND_URL }));
+app.use(express.json({ limit: '100kb' }));
+app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 
-// Test Supabase connection on startup
 testConnection();
 
-// Health check route
 app.get('/health', (req, res) => {
-  res.json({ 
-    status: 'ok', 
-    message: 'Server is running',
-    timestamp: new Date().toISOString()
-  });
+  res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-// Auth routes - ALL auth endpoints start with /api/auth
 app.use('/api/auth', authRoutes);
-app.use('/api/scans', scanRoutes);
+app.use('/api/scans', scanLimiter, scanRoutes);
 
-
-// 404 handler
 app.use((req, res) => {
   res.status(404).json({ error: 'Route not found' });
 });
 
-// Error handler
 app.use((err, req, res, next) => {
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Request is too large' });
+  }
   console.error(err.stack);
   res.status(500).json({ error: 'Something went wrong!' });
 });
 
 app.listen(PORT, () => {
-  console.log(`🚀 Server running on port ${PORT}`);
-  console.log(`📡 Health check: http://localhost:${PORT}/health`);
-  console.log(`🔐 Auth API: http://localhost:${PORT}/api/auth`);
+  console.log(`Server running on http://localhost:${PORT}`);
 });
