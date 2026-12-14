@@ -1,6 +1,8 @@
 const { supabase } = require('../config/supabase');
 const { detectLanguage, analyzeCode } = require('../services/scanService');
 
+const MAX_CODE_LENGTH = 20000;
+
 
 async function analyzeScan(req, res) {
   const userId = req.user.userId;
@@ -10,8 +12,14 @@ async function analyzeScan(req, res) {
   try {
     const { code } = req.body;
 
-    if (!code || code.trim().length === 0) {
+    if (typeof code !== 'string' || code.trim().length === 0) {
       return res.status(400).json({ error: 'Code is required' });
+    }
+
+    if (code.length > MAX_CODE_LENGTH) {
+      return res.status(400).json({
+        error: `Code is too long. The limit is ${MAX_CODE_LENGTH.toLocaleString()} characters.`
+      });
     }
 
     const language = detectLanguage(code);
@@ -71,7 +79,7 @@ async function analyzeScan(req, res) {
       .single();
 
     if (scanError) {
-      console.error('Failed to save scan record:', scanError);
+      console.error('Failed to save scan record:', scanError.message);
     }
 
     res.status(200).json({
@@ -88,26 +96,24 @@ async function analyzeScan(req, res) {
     });
 
   } catch (error) {
-    console.error('Scan error:', error);
+    console.error('Scan error:', error.message);
 
-    // refund the credit if we already deducted it but AI failed
+    // refund the credit if we already deducted it but the AI call failed
     if (creditDeducted && previousCredits !== null) {
       try {
         await supabase
           .from('users')
           .update({ credits: previousCredits })
           .eq('id', userId);
-        console.log('Credit refunded for user:', userId);
       } catch (refundError) {
-        console.error('Failed to refund credit:', refundError);
+        console.error('Failed to refund credit:', refundError.message);
       }
     }
 
-    res.status(500).json({
-      error: creditDeducted
-        ? 'Scan failed. Your credit has been refunded.'
-        : 'An error occurred during scan'
-    });
+    if (creditDeducted) {
+      return res.status(502).json({ error: 'Scan failed. Your credit has been refunded.' });
+    }
+    res.status(500).json({ error: 'An error occurred during scan' });
   }
 }
 
@@ -147,7 +153,7 @@ async function getScanHistory(req, res) {
     });
 
   } catch (error) {
-    console.error('History fetch error:', error);
+    console.error('History fetch error:', error.message);
     res.status(500).json({ error: 'Failed to fetch scan history' });
   }
 }
@@ -174,13 +180,13 @@ async function getScanById(req, res) {
       language: scan.language,
       codeLength: scan.code_length,
       vulnerabilitiesCount: scan.vulnerabilities_count,
-      vulnerabilities: scan.scan_result,
+      vulnerabilities: scan.scan_result || [],
       status: scan.status,
       scannedAt: scan.created_at
     });
 
   } catch (error) {
-    console.error('Get scan error:', error);
+    console.error('Get scan error:', error.message);
     res.status(500).json({ error: 'Failed to fetch scan' });
   }
 }

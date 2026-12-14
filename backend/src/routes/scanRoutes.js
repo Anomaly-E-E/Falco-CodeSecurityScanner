@@ -1,24 +1,15 @@
 const express = require('express');
 const router = express.Router();
-const { analyzeScan, getScanHistory } = require('../controllers/scanController');
-const authMiddleware = require('../Middleware/authMiddleware'); 
+const { analyzeScan, getScanHistory, getScanById } = require('../controllers/scanController');
+const authMiddleware = require('../Middleware/authMiddleware');
 
-
-/**
- * SCAN ROUTES
- * All routes require authentication (authMiddleware)
- * 
- * POST   /api/scans/analyze    - Scan code for vulnerabilities
- * GET    /api/scans/history    - Get all user's scans
- */
-
-// All scan routes require authentication
+// POST /api/scans/analyze  - scan code (costs 1 credit)
+// GET  /api/scans/history  - list the user's scans
+// GET  /api/scans/:id      - one scan with its findings
 router.use(authMiddleware);
 
-// Scan code endpoint
 router.post('/analyze', analyzeScan);
-
-// Get scan history endpoint
 router.get('/history', getScanHistory);
+router.get('/:id', getScanById);
 
 module.exports = router;
