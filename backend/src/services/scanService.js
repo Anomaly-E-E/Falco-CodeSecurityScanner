@@ -1,13 +1,22 @@
-require('dotenv').config();
-
 const { GoogleGenerativeAI } = require('@google/generative-ai');
+const { parseFindings, OWASP_TOP_10 } = require('../utils/findings');
 
-if (!process.env.GEMINI_API_KEY) {
-  throw new Error('Missing GEMINI_API_KEY environment variable');
+let model = null;
+
+// created on first use so the rest of the app (and the tests) can load without a key
+function getModel() {
+  if (!process.env.GEMINI_API_KEY) {
+    throw new Error('Missing GEMINI_API_KEY environment variable');
+  }
+  if (!model) {
+    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+    model = genAI.getGenerativeModel({
+      model: 'models/gemini-flash-lite-latest',
+      generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
+    });
+  }
+  return model;
 }
-
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-const model = genAI.getGenerativeModel({ model: 'models/gemini-flash-lite-latest' });
 
 
 function detectLanguage(code) {
@@ -28,7 +37,6 @@ function detectLanguage(code) {
     return 'python';
   }
 
-  // JavaScript / Node.js
   if (lower.includes('const ') || lower.includes('let ') || lower.includes('var ') ||
       lower.includes('function ') || lower.includes('=> ') ||
       lower.includes('require(') || lower.includes('console.log')) {
@@ -39,66 +47,46 @@ function detectLanguage(code) {
 }
 
 
-async function analyzeCode(code, language) {
-  if (!language) {
-    language = detectLanguage(code);
-  }
+function buildPrompt(code, language) {
+  const numbered = code
+    .split('\n')
+    .map((line, i) => `${i + 1}: ${line}`)
+    .join('\n');
 
+  return `You are a cybersecurity expert. Analyze this ${language} code for security vulnerabilities.
+
+Return ONLY a JSON array. Each item must have exactly these fields:
+{
+  "line": <line number where the issue is>,
+  "severity": "HIGH" | "MEDIUM" | "LOW",
+  "type": "short vulnerability name, e.g. SQL Injection",
+  "cwe": "most specific CWE id, e.g. CWE-89",
+  "owasp": "one of: ${Object.keys(OWASP_TOP_10).join(', ')} (OWASP Top 10 2021)",
+  "problem": "plain-language description anyone can understand",
+  "attack": "how an attacker could exploit this, 1-2 sentences",
+  "vulnerableCode": "the exact vulnerable line(s) copied from the code, without line numbers",
+  "fixedCode": "the same line(s) rewritten securely, drop-in replacement",
+  "fix": "one sentence explaining the fix"
+}
+
+Rules:
+- If no vulnerabilities are found, return [].
+- Only report real, defensible issues. Do not invent vulnerabilities.
+- Report each separate occurrence on its own line number.
+- Line numbers are shown before each line below; do not include them in vulnerableCode or fixedCode.
+
+Code to analyze:
+${numbered}`;
+}
+
+
+async function analyzeCode(code, language = detectLanguage(code)) {
   if (language === 'unknown') {
     throw new Error('Could not detect programming language. Supported: Python, JavaScript, Java, C/C++');
   }
 
-  const prompt = `You are a cybersecurity expert. Analyze this ${language} code for security vulnerabilities.
-
-For EACH vulnerability found, respond in this EXACT JSON format (no markdown, no code blocks, just raw JSON array):
-[
-  {
-    "line": <line_number>,
-    "severity": "HIGH" | "MEDIUM" | "LOW",
-    "type": "vulnerability type (e.g., SQL Injection, XSS, etc.)",
-    "problem": "Plain-language description anyone can understand, not just security experts",
-    "attack": "How an attacker could exploit this (1-2 sentences)",
-    "fix": "How to fix it, with a code example"
-  }
-]
-
-Rules:
-- Return only a valid JSON array — no surrounding text, no code blocks.
-- If no vulnerabilities are found, return: []
-- Use precise line numbers where the vulnerability appears.
-- Only report real, defensible issues. Do not invent vulnerabilities.
-- Group the same vulnerability type across multiple lines into one entry.
-- Do not refer to previous scans — treat each scan independently.
-
-Code to analyze:
-${code}`;
-
-  try {
-    const result = await model.generateContent(prompt);
-    const text = result.response.text();
-    return parseAIResponse(text);
-  } catch (error) {
-    throw new Error('Failed to analyze code: ' + error.message);
-  }
-}
-
-
-function parseAIResponse(response) {
-  try {
-    const cleaned = response.trim().replace(/```(?:json)?\s*/g, '');
-
-    const startIndex = cleaned.indexOf('[');
-    const endIndex = cleaned.lastIndexOf(']');
-
-    if (startIndex === -1 || endIndex === -1) {
-      return [];
-    }
-
-    return JSON.parse(cleaned.substring(startIndex, endIndex + 1));
-  } catch (error) {
-    console.error('Failed to parse AI response:', error.message);
-    return [];
-  }
+  const result = await getModel().generateContent(buildPrompt(code, language));
+  return parseFindings(result.response.text(), code.split('\n').length);
 }
 
 
