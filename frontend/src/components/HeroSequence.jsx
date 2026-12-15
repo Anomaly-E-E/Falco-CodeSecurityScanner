@@ -7,6 +7,9 @@ const SECOND = ['Falco catches', 'them first.'];
 const INTRO_MS = 1200; // first headline decodes from 1s and 0s
 const PAUSE_MS = 900; // readable for a moment before the bugs show up
 const SEQ_MS = 4800; // bugs -> scan -> new headline
+const GLITCH_EVERY_MS = 4000; // then a small glitch every 4-5s
+const GLITCH_JITTER_MS = 1000;
+const GLITCH_MS = 650;
 
 // sequence timeline (p = 0 -> 1 over SEQ_MS)
 const BUG_START = 0.06; // letters start turning into bugs
@@ -168,6 +171,45 @@ function AnimatedHero() {
     };
   }, []);
 
+  // after the sequence, a few letters glitch every 4-5s: 1s and 0s only,
+  // then next time a mix of 1s, 0s and bugs, and so on
+  const [glitch, setGlitch] = useState(null);
+  const done = p >= 1;
+  useEffect(() => {
+    if (!done) return;
+    const letters = second.filter(l => l.char !== ' ');
+    let round = 0;
+    let timer = 0;
+    let flicker = 0;
+
+    function schedule() {
+      timer = setTimeout(fire, GLITCH_EVERY_MS + Math.random() * GLITCH_JITTER_MS);
+    }
+    function fire() {
+      const count = 2 + Math.floor(Math.random() * 3);
+      const picked = new Map();
+      while (picked.size < count) {
+        const l = letters[Math.floor(Math.random() * letters.length)];
+        const mixed = round % 2 === 1;
+        picked.set(l.i, mixed && picked.size % 2 === 1 ? 'bug' : 'bin');
+      }
+      round++;
+      setGlitch(picked);
+      flicker = setInterval(() => setTick(t => t + 1), 70);
+      timer = setTimeout(() => {
+        clearInterval(flicker);
+        setGlitch(null);
+        schedule();
+      }, GLITCH_MS);
+    }
+
+    schedule();
+    return () => {
+      clearTimeout(timer);
+      clearInterval(flicker);
+    };
+  }, [done, second]);
+
   const scan = clamp01((p - SCAN_START) * SCAN_SPEED);
   const step = tick;
 
@@ -182,6 +224,7 @@ function AnimatedHero() {
   // rows of the new headline appear as 1s and 0s right behind the scan line, then decode
   function secondState(l) {
     if (scan <= (l.row + 0.5) / FIRST.length) return 'hidden';
+    if (glitch?.has(l.i)) return glitch.get(l.i);
     return p > DECODE_START + l.r * DECODE_SPREAD ? 'real' : 'bin';
   }
 
