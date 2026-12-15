@@ -3,11 +3,34 @@ const { detectLanguage, analyzeCode } = require('../services/scanService');
 
 const MAX_CODE_LENGTH = 20000;
 
+// Adds 1 credit back. Same "only if unchanged" check as the deduction, retried a
+// few times in case another request changed the balance in between.
+async function refundCredit(userId) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { data: user } = await supabase
+      .from('users')
+      .select('credits')
+      .eq('id', userId)
+      .single();
+
+    if (!user) return false;
+
+    const { data: updated } = await supabase
+      .from('users')
+      .update({ credits: user.credits + 1 })
+      .eq('id', userId)
+      .eq('credits', user.credits)
+      .select('credits')
+      .maybeSingle();
+
+    if (updated) return true;
+  }
+  return false;
+}
 
 async function analyzeScan(req, res) {
   const userId = req.user.userId;
   let creditDeducted = false;
-  let previousCredits = null;
 
   try {
     const { code } = req.body || {};
@@ -47,18 +70,23 @@ async function analyzeScan(req, res) {
       });
     }
 
-    previousCredits = user.credits;
-
-    // deduct before the AI call to prevent race conditions
+    // Deduct before the AI call. The extra .eq('credits', ...) means the update only
+    // happens if nobody changed the balance since we read it, so two scans sent at
+    // the same moment can't both spend the same credit.
     const { data: updatedUser, error: updateError } = await supabase
       .from('users')
       .update({ credits: user.credits - 1 })
       .eq('id', userId)
+      .eq('credits', user.credits)
       .select('credits')
-      .single();
+      .maybeSingle();
 
-    if (updateError || !updatedUser) {
+    if (updateError) {
       return res.status(500).json({ error: 'Failed to process scan. Please try again.' });
+    }
+
+    if (!updatedUser) {
+      return res.status(409).json({ error: 'Another scan is already running. Please try again.' });
     }
 
     creditDeducted = true;
@@ -75,7 +103,7 @@ async function analyzeScan(req, res) {
         vulnerabilities_count: vulnerabilities.length,
         scan_result: vulnerabilities
       })
-      .select()
+      .select('id')
       .single();
 
     if (scanError) {
@@ -98,13 +126,10 @@ async function analyzeScan(req, res) {
   } catch (error) {
     console.error('Scan error:', error.message);
 
-    // refund the credit if we already deducted it but the AI call failed
-    if (creditDeducted && previousCredits !== null) {
+    if (creditDeducted) {
       try {
-        await supabase
-          .from('users')
-          .update({ credits: previousCredits })
-          .eq('id', userId);
+        const refunded = await refundCredit(userId);
+        if (!refunded) console.error('Failed to refund credit after retries');
       } catch (refundError) {
         console.error('Failed to refund credit:', refundError.message);
       }
