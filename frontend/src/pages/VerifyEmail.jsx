@@ -4,6 +4,12 @@ import api from '../api/client';
 import LoadingSpinner from '../components/LoadingSpinner';
 import AuthLayout from '../components/AuthLayout';
 
+const TITLES = {
+  verifying: 'Verifying your email',
+  success: 'Email verified',
+  error: 'Verification failed',
+};
+
 export default function VerifyEmail() {
   const [params] = useSearchParams();
   const token = params.get('token');
@@ -23,12 +29,12 @@ export default function VerifyEmail() {
   }, [token]);
 
   return (
-    <AuthLayout>
-      <div style={{ textAlign: 'center' }}>
+    <AuthLayout title={TITLES[status]}>
+      <div style={{ marginTop: 14 }}>
         {status === 'verifying' && (
-          <div className="center-state" style={{ padding: 0 }}>
-            <LoadingSpinner />
-            <p className="muted small">Verifying your email...</p>
+          <div className="row">
+            <LoadingSpinner size={18} />
+            <p className="muted small">This only takes a moment.</p>
           </div>
         )}
 
@@ -41,8 +47,8 @@ export default function VerifyEmail() {
 
         {status === 'error' && (
           <>
-            <div className="error-msg">{message}</div>
-            <Link to="/login" className="small">Back to sign in</Link>
+            <div className="error-msg" role="alert">{message}</div>
+            <Link to="/login" className="btn btn-ghost btn-block">Back to sign in</Link>
           </>
         )}
       </div>

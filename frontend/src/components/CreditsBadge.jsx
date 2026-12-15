@@ -1,13 +1,17 @@
 import React from 'react';
 
 export default function CreditsBadge({ credits }) {
-  let className = 'tag';
-  if (credits !== null && credits <= 0) className += ' tag-high';
-  else if (credits !== null && credits <= 2) className += ' tag-medium';
+  const known = credits !== null && credits !== undefined;
+  const empty = known && credits <= 0;
+  const low = known && !empty && credits <= 2;
 
   return (
-    <span className={className}>
-      {credits ?? '-'} {credits === 1 ? 'credit' : 'credits'}
+    <span
+      className={`credits-pill ${empty ? 'empty' : low ? 'low' : ''}`}
+      title={empty ? 'You have no scans left' : undefined}
+    >
+      <span className="credits-dot" aria-hidden="true" />
+      <span><strong>{known ? credits : '-'}</strong> {credits === 1 ? 'credit' : 'credits'}</span>
     </span>
   );
 }

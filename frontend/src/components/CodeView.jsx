@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { normalizeSeverity, normalizeLine } from '../utils/severity';
 
 const SEVERITY_RANK = { HIGH: 3, MEDIUM: 2, LOW: 1 };
@@ -19,41 +19,32 @@ function flaggedLines(vulnerabilities) {
 }
 
 export function scrollToLine(line) {
-  document.getElementById(`code-line-${line}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const el = document.getElementById(`code-line-${line}`);
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  // restart the flash animation even if the same line is clicked twice
+  el.classList.remove('flash');
+  void el.offsetWidth;
+  el.classList.add('flash');
 }
 
 export default function CodeView({ code, vulnerabilities = [] }) {
-  const flagged = flaggedLines(vulnerabilities);
-  const lines = code.split('\n');
+  const flagged = useMemo(() => flaggedLines(vulnerabilities), [vulnerabilities]);
+  const lines = useMemo(() => code.split('\n'), [code]);
 
   return (
-    <div className="code-block" style={{ padding: '10px 0', maxHeight: 460, overflow: 'auto' }}>
+    <div className="glass code-view">
       {lines.map((text, i) => {
         const lineNumber = i + 1;
         const severity = flagged[lineNumber];
-        const level = severity ? severity.toLowerCase() : null;
-
         return (
           <div
             key={lineNumber}
             id={`code-line-${lineNumber}`}
-            style={{
-              display: 'flex',
-              background: level ? `var(--${level}-soft)` : 'transparent',
-              borderLeft: `3px solid ${level ? `var(--${level})` : 'transparent'}`,
-            }}
+            className={`code-line ${severity ? `hl-${severity.toLowerCase()}` : ''}`}
           >
-            <span style={{
-              width: 44,
-              flexShrink: 0,
-              textAlign: 'right',
-              paddingRight: 12,
-              color: level ? `var(--${level})` : 'var(--text-faint)',
-              userSelect: 'none',
-            }}>
-              {lineNumber}
-            </span>
-            <span style={{ paddingRight: 14 }}>{text || ' '}</span>
+            <span className="code-line-num">{lineNumber}</span>
+            <span className="code-line-text">{text || ' '}</span>
           </div>
         );
       })}

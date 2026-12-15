@@ -1,31 +1,39 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import Logo from './Logo';
+import { Link, Navigate } from 'react-router-dom';
+import useAuth from '../hooks/useAuth';
 
-export default function AuthLayout({ children, footer }) {
+// title/subtitle sit inside the card; redirectIfSignedIn is for login and register
+export default function AuthLayout({ title, subtitle, children, footer, redirectIfSignedIn = false }) {
+  const { user, loading } = useAuth();
+
+  if (redirectIfSignedIn && !loading && user) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
   return (
-    <div style={{
-      minHeight: '100vh',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: 24,
-    }}>
-      <div style={{ width: '100%', maxWidth: 380 }}>
-        <div style={{ textAlign: 'center', marginBottom: 24 }}>
-          <h1 className="page-title">Falco</h1>
-          <p className="muted small">Code security scanner</p>
+    <div className="auth-wrap">
+      <div className="auth-inner fade-in">
+        <div className="auth-brand">
+          <Link to="/" className="brand">
+            <Logo />
+            Falco
+          </Link>
         </div>
-        <div className="panel" style={{ padding: '28px 24px' }}>
+
+        <div className="glass auth-card">
+          {title && <h1>{title}</h1>}
+          {subtitle && <p className="small muted auth-sub">{subtitle}</p>}
           {children}
         </div>
+
         {footer && (
-          <p className="muted small" style={{ textAlign: 'center', marginTop: 18 }}>
-            {footer}
-          </p>
+          <p className="muted small" style={{ textAlign: 'center', marginTop: 18 }}>{footer}</p>
         )}
-        <p className="small" style={{ textAlign: 'center', marginTop: 10 }}>
+        <div className="auth-links">
+          <Link to="/" className="muted">Back to home</Link>
           <Link to="/demo">Try the demo</Link>
-        </p>
+        </div>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import React, { createContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useState, useEffect, useCallback, useMemo } from 'react';
 import api, { getToken, setToken, clearToken } from '../api/client';
 
 export const AuthContext = createContext(null);
@@ -53,8 +53,14 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  // stable object so consumers only re-render when something actually changed
+  const value = useMemo(
+    () => ({ user, loading, login, register, logout, refreshCredits }),
+    [user, loading, login, register, logout, refreshCredits]
+  );
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, refreshCredits }}>
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );

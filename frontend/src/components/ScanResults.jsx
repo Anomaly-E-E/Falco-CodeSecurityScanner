@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import VulnerabilityCard from './VulnerabilityCard';
 import LanguageTag from './LanguageTag';
+import EmptyState from './EmptyState';
 import { normalizeSeverity, normalizeLine } from '../utils/severity';
 
 const SEVERITY_ORDER = { HIGH: 0, MEDIUM: 1, LOW: 2 };
@@ -40,24 +41,22 @@ export default function ScanResults({ vulnerabilities, language, onLineClick }) 
   const total = items.length;
 
   return (
-    <div>
-      <div className="panel" style={{ marginBottom: 16 }}>
-        <div className="row" style={{ justifyContent: 'space-between', marginBottom: 14 }}>
+    <div className="fade-in">
+      <div className="panel results-head">
+        <div className="results-head-top">
           <div className="row">
             <LanguageTag language={language} />
-            <span style={{ fontWeight: 500 }}>
+            <span className="results-count">
               {total === 0 ? 'No issues found' : `${total} issue${total === 1 ? '' : 's'} found`}
             </span>
           </div>
           {total > 1 && (
-            <div className="row small" style={{ gap: 4 }}>
-              <span className="muted">Sort by</span>
+            <div className="segmented glass" role="group" aria-label="Sort findings">
               {['severity', 'line'].map(option => (
                 <button
                   key={option}
                   type="button"
                   aria-pressed={sortBy === option}
-                  className={`btn btn-small ${sortBy === option ? 'btn-ghost' : 'btn-link'}`}
                   onClick={() => setSortBy(option)}
                 >
                   {option === 'severity' ? 'Severity' : 'Line'}
@@ -77,9 +76,20 @@ export default function ScanResults({ vulnerabilities, language, onLineClick }) 
         </div>
       </div>
 
-      {sorted.map(v => (
-        <VulnerabilityCard key={v.id} vuln={v} onLineClick={onLineClick} />
-      ))}
+      {total === 0 ? (
+        <div className="panel">
+          <EmptyState
+            title="Looks clean"
+            message="No security issues were found in this code. That's not a guarantee, so keep reviewing changes as usual."
+          />
+        </div>
+      ) : (
+        sorted.map((v, i) => (
+          <div key={v.id} className="fade-in" style={{ '--delay': `${Math.min(i, 6) * 0.06}s` }}>
+            <VulnerabilityCard vuln={v} onLineClick={onLineClick} />
+          </div>
+        ))
+      )}
     </div>
   );
 }

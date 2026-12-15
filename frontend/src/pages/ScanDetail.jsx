@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import api from '../api/client';
 import ScanResults from '../components/ScanResults';
 import LoadingSpinner from '../components/LoadingSpinner';
+import LanguageTag from '../components/LanguageTag';
 import { formatDate } from '../utils/formatDate';
 
 export default function ScanDetail() {
@@ -27,25 +28,43 @@ export default function ScanDetail() {
     return () => { cancelled = true; };
   }, [id]);
 
+  const count = scan?.vulnerabilitiesCount ?? scan?.vulnerabilities?.length ?? 0;
+
   return (
-    <div className="page" style={{ maxWidth: 860 }}>
-      <Link to="/dashboard" className="small">Back to dashboard</Link>
+    <div className="page" style={{ maxWidth: 900 }}>
+      <Link to="/history" className="small muted">Back to history</Link>
 
       {loading && (
-        <div className="center-state"><LoadingSpinner /></div>
+        <div className="panel center-state" style={{ marginTop: 20 }}><LoadingSpinner /></div>
       )}
 
       {!loading && (error || !scan) && (
-        <div className="error-msg" style={{ marginTop: 20 }}>{error || 'Scan not found'}</div>
+        <div className="error-msg" role="alert" style={{ marginTop: 20 }}>{error || 'Scan not found'}</div>
       )}
 
       {!loading && scan && (
-        <>
-          <p className="small muted" style={{ margin: '20px 0 12px' }}>
-            Scanned {formatDate(scan.scannedAt)}, {(scan.codeLength ?? 0).toLocaleString()} characters
-          </p>
+        <div className="fade-in">
+          <h1 className="page-title" style={{ marginTop: 16 }}>Scan report</h1>
+          <div className="panel summary-bar reveal">
+            <div className="summary-item">
+              <span>Language</span>
+              <span><LanguageTag language={scan.language} /></span>
+            </div>
+            <div className="summary-item">
+              <span>Scanned</span>
+              <span className="small">{formatDate(scan.scannedAt)}</span>
+            </div>
+            <div className="summary-item">
+              <span>Size</span>
+              <span className="small">{(scan.codeLength ?? 0).toLocaleString()} characters</span>
+            </div>
+            <div className="summary-item">
+              <span>Findings</span>
+              <span className="small">{count}</span>
+            </div>
+          </div>
           <ScanResults vulnerabilities={scan.vulnerabilities || []} language={scan.language} />
-        </>
+        </div>
       )}
     </div>
   );

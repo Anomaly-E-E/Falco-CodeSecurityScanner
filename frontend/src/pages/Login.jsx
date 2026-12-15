@@ -25,21 +25,26 @@ export default function Login() {
   }
 
   return (
-    <AuthLayout footer={<>No account? <Link to="/register">Create one</Link></>}>
-      {error && <div className="error-msg">{error}</div>}
+    <AuthLayout
+      redirectIfSignedIn
+      title="Welcome back"
+      subtitle="Sign in to scan your code."
+      footer={<>No account? <Link to="/register">Create one</Link></>}
+    >
+      {error && <div className="error-msg" role="alert">{error}</div>}
       <form onSubmit={handleSubmit}>
         <div className="form-group">
           <label className="label" htmlFor="email">Email</label>
-          <input id="email" type="email" autoComplete="email"className="form-input" value={email}
+          <input id="email" type="email" autoComplete="email" className="form-input" value={email}
             onChange={e => setEmail(e.target.value)}
             placeholder="you@example.com" required autoFocus />
         </div>
         <div className="form-group">
           <label className="label" htmlFor="password">Password</label>
-          <input id="password" type="password" autoComplete="current-password"className="form-input" value={password}
+          <input id="password" type="password" autoComplete="current-password" className="form-input" value={password}
             onChange={e => setPassword(e.target.value)} required />
         </div>
-        <button type="submit" className="btn btn-primary btn-block" disabled={loading} style={{ marginTop: 4 }}>
+        <button type="submit" className="btn btn-primary btn-block" disabled={loading} style={{ marginTop: 6 }}>
           {loading ? 'Signing in...' : 'Sign in'}
         </button>
       </form>

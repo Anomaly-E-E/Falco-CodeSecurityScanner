@@ -2,29 +2,30 @@ import React from 'react';
 
 export const MAX_CODE_LENGTH = 20000;
 
+// just the textarea and its footer; the card and toolbar live in Dashboard
 export default function CodeEditor({ value, onChange, disabled }) {
   const overLimit = value.length > MAX_CODE_LENGTH;
+  const lineCount = value ? value.split('\n').length : 0;
 
   return (
-    <div>
+    <>
       <textarea
-        className={`form-input code ${overLimit ? 'invalid' : ''}`}
+        className="editor-textarea"
         value={value}
         onChange={e => onChange(e.target.value)}
         disabled={disabled}
-        placeholder="Paste your code here"
+        placeholder="Paste a function, a file or a snippet..."
         aria-label="Code to scan"
         spellCheck={false}
         autoCapitalize="off"
         autoCorrect="off"
-        style={{ minHeight: 280, fontSize: '0.82rem', resize: 'vertical', display: 'block' }}
       />
-      <div className="row small" style={{ justifyContent: 'space-between', marginTop: 6 }}>
-        <span className="muted">Python, JavaScript, Java, C/C++</span>
-        <span style={{ color: overLimit ? 'var(--high)' : 'var(--text-faint)' }}>
-          {value.length.toLocaleString()} / {MAX_CODE_LENGTH.toLocaleString()}
+      <div className="editor-footer">
+        <span>{lineCount} {lineCount === 1 ? 'line' : 'lines'}</span>
+        <span className={overLimit ? 'over' : ''}>
+          {value.length.toLocaleString()} / {MAX_CODE_LENGTH.toLocaleString()} characters
         </span>
       </div>
-    </div>
+    </>
   );
 }
