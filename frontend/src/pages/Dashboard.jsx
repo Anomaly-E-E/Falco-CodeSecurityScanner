@@ -1,33 +1,25 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import useAuth from '../hooks/useAuth';
 import api from '../api/client';
-import CodeEditor from '../components/CodeEditor';
+import CodeEditor, { MAX_CODE_LENGTH } from '../components/CodeEditor';
+import CodeView, { scrollToLine } from '../components/CodeView';
 import ScanResults from '../components/ScanResults';
 import ScanHistoryTable from '../components/ScanHistoryTable';
 import LoadingSpinner from '../components/LoadingSpinner';
 import EmptyState from '../components/EmptyState';
 
-const SECTION_LABEL = {
-  fontSize: '0.72rem',
-  fontFamily: 'var(--font-mono)',
-  textTransform: 'uppercase',
-  letterSpacing: '0.12em',
-  color: 'var(--text-muted)',
-  marginBottom: 12,
-  fontWeight: 500,
-};
-
 export default function Dashboard() {
   const { user, refreshCredits } = useAuth();
   const [code, setCode] = useState('');
+  const [scannedCode, setScannedCode] = useState('');
   const [scanResult, setScanResult] = useState(null);
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState('');
   const [historyKey, setHistoryKey] = useState(0);
-  const resultsRef = useRef(null);
 
   const noCredits = (user?.credits ?? 1) <= 0;
-  const canScan = code.trim().length > 0 && !noCredits && !scanning;
+  const tooLong = code.length > MAX_CODE_LENGTH;
+  const canScan = code.trim().length > 0 && !tooLong && !noCredits && !scanning;
 
   async function handleScan() {
     setError('');
@@ -37,89 +29,71 @@ export default function Dashboard() {
     const { ok, data, error: err } = await api.post('/scans/analyze', { code });
     setScanning(false);
 
-    if (!ok) { setError(err); return; }
+    if (!ok) {
+      setError(err);
+      // a failed scan may still have changed credits (e.g. refunded), so resync
+      refreshCredits();
+      return;
+    }
 
+    setScannedCode(code);
     setScanResult(data.scan);
-    await refreshCredits();
+    refreshCredits();
     setHistoryKey(k => k + 1);
+  }
 
-    setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 80);
+  let results;
+  if (scanning) {
+    results = (
+      <div className="panel center-state">
+        <LoadingSpinner />
+        <p className="small muted">Analyzing your code. This usually takes a few seconds.</p>
+      </div>
+    );
+  } else if (scanResult) {
+    results = (
+      <ScanResults
+        vulnerabilities={scanResult.vulnerabilities || []}
+        language={scanResult.language}
+        onLineClick={scrollToLine}
+      />
+    );
+  } else {
+    results = <div className="panel"><EmptyState message="Paste some code and run a scan to see results here." /></div>;
   }
 
   return (
-    <div style={{ maxWidth: 1140, margin: '0 auto', padding: '32px 24px 56px' }}>
-
-      <div style={{
-        display: 'flex',
-        gap: 24,
-        marginBottom: 48,
-        flexWrap: 'wrap',
-      }}>
-
-        <div style={{ flex: '3 1 480px', minWidth: 0 }}>
-          <p style={SECTION_LABEL}>scan</p>
+    <div className="page">
+      <div className="split" style={{ marginBottom: 40 }}>
+        <div>
+          <h2 className="label">Code</h2>
           <CodeEditor value={code} onChange={setCode} disabled={scanning} />
 
-          {error && (
-            <div className="error-msg" style={{ marginTop: 10 }}>{error}</div>
+          <button onClick={handleScan} disabled={!canScan} className="btn btn-primary btn-block" style={{ marginTop: 12 }}>
+            {scanning ? 'Scanning...' : 'Scan code'}
+          </button>
+
+          {noCredits && (
+            <div className="error-msg" style={{ marginTop: 12 }}>You have no credits left.</div>
           )}
+          {error && <div className="error-msg" style={{ marginTop: 12 }}>{error}</div>}
 
-          <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 12 }}>
-            <button
-              onClick={handleScan}
-              disabled={!canScan}
-              className="btn btn-primary"
-              style={{ flex: 1 }}
-            >
-              {scanning ? <><LoadingSpinner size={13} /> scanning...</> : 'scan code'}
-            </button>
-            {noCredits && (
-              <span style={{ fontSize: '0.75rem', color: 'var(--danger)', flexShrink: 0 }}>
-                no credits
-              </span>
-            )}
-          </div>
-
-          <p style={{
-            marginTop: 10,
-            fontSize: '0.72rem',
-            color: 'var(--text-muted)',
-            fontFamily: 'var(--font-mono)',
-            letterSpacing: '0.02em',
-          }}>
-            python · javascript · java · c/c++
-          </p>
-        </div>
-
-        <div ref={resultsRef} style={{ flex: '2 1 340px', minWidth: 0 }}>
-          <p style={SECTION_LABEL}>results</p>
-          {scanResult ? (
-            <ScanResults
-              vulnerabilities={scanResult.vulnerabilities || []}
-              language={scanResult.language}
-              scannedAt={scanResult.scannedAt}
-            />
-          ) : (
-            <div style={{
-              border: '1px solid var(--border)',
-              borderRadius: 'var(--radius-lg)',
-              background: 'var(--bg-card)',
-              height: '100%',
-              minHeight: 200,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-              <EmptyState icon="[/]" message="paste code and scan" />
+          {scanResult && !scanning && (
+            <div style={{ marginTop: 24 }}>
+              <h2 className="label">Scanned code</h2>
+              <CodeView code={scannedCode} vulnerabilities={scanResult.vulnerabilities || []} />
             </div>
           )}
         </div>
+
+        <div>
+          <h2 className="label">Results</h2>
+          {results}
+        </div>
       </div>
 
-      <div>
-        <p style={SECTION_LABEL}>history</p>
-        <ScanHistoryTable refreshKey={historyKey} />
-      </div>
+      <h2 className="label">History</h2>
+      <ScanHistoryTable refreshKey={historyKey} />
     </div>
   );
 }

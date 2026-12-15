@@ -1,131 +1,76 @@
 import React, { useState, useMemo } from 'react';
 import VulnerabilityCard from './VulnerabilityCard';
-import EmptyState from './EmptyState';
+import LanguageTag from './LanguageTag';
 
-const severityOrder = { HIGH: 0, MEDIUM: 1, LOW: 2 };
+const SEVERITY_ORDER = { HIGH: 0, MEDIUM: 1, LOW: 2 };
+const LEVELS = [
+  { key: 'HIGH', label: 'High' },
+  { key: 'MEDIUM', label: 'Medium' },
+  { key: 'LOW', label: 'Low' },
+];
 
-const DOT_COLORS = {
-  HIGH:   'var(--severity-high)',
-  MEDIUM: 'var(--severity-med)',
-  LOW:    'var(--severity-low)',
-};
-
-function Dot({ color }) {
-  return (
-    <span style={{
-      display: 'inline-block',
-      width: 8,
-      height: 8,
-      borderRadius: '50%',
-      background: color,
-      flexShrink: 0,
-    }} />
-  );
-}
-
-export default function ScanResults({ vulnerabilities, language }) {
+export default function ScanResults({ vulnerabilities, language, onLineClick }) {
   const [sortBy, setSortBy] = useState('severity');
 
-  const counts = useMemo(() =>
-    vulnerabilities.reduce((acc, v) => {
-      acc[v.severity] = (acc[v.severity] || 0) + 1;
-      return acc;
-    }, {}),
-  [vulnerabilities]);
-
-  const total = vulnerabilities.length;
+  const counts = useMemo(() => {
+    const result = { HIGH: 0, MEDIUM: 0, LOW: 0 };
+    for (const v of vulnerabilities) {
+      if (result[v.severity] !== undefined) result[v.severity]++;
+    }
+    return result;
+  }, [vulnerabilities]);
 
   const sorted = useMemo(() => {
     const copy = [...vulnerabilities];
     if (sortBy === 'severity') {
-      copy.sort((a, b) => (severityOrder[a.severity] ?? 3) - (severityOrder[b.severity] ?? 3));
+      copy.sort((a, b) => (SEVERITY_ORDER[a.severity] ?? 3) - (SEVERITY_ORDER[b.severity] ?? 3));
     } else {
-      copy.sort((a, b) => (a.line ?? 9999) - (b.line ?? 9999));
+      copy.sort((a, b) => (a.line ?? Infinity) - (b.line ?? Infinity));
     }
     return copy;
   }, [vulnerabilities, sortBy]);
 
+  const total = vulnerabilities.length;
+
   return (
     <div>
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: 10,
-        marginBottom: 16,
-        padding: '12px 14px',
-        background: 'var(--bg-card)',
-        border: '1px solid var(--border)',
-        borderRadius: 'var(--radius-lg)',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          {language && (
-            <span style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: '0.72rem',
-              color: 'var(--accent)',
-              border: '1px solid var(--accent)',
-              padding: '2px 8px',
-              borderRadius: 'var(--radius-sm)',
-              opacity: 0.75,
-            }}>
-              {language}
+      <div className="panel" style={{ marginBottom: 16 }}>
+        <div className="row" style={{ justifyContent: 'space-between', marginBottom: 14 }}>
+          <div className="row">
+            <LanguageTag language={language} />
+            <span style={{ fontWeight: 500 }}>
+              {total === 0 ? 'No issues found' : `${total} issue${total === 1 ? '' : 's'} found`}
             </span>
-          )}
-          <span style={{
-            fontSize: '0.85rem',
-            color: total > 0 ? 'var(--danger)' : 'var(--success)',
-            fontWeight: 500,
-          }}>
-            {total === 0 ? 'clean' : `${total} issue${total !== 1 ? 's' : ''}`}
-          </span>
-          {total > 0 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              {['HIGH', 'MEDIUM', 'LOW'].map(sev => counts[sev] ? (
-                <span key={sev} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: '0.75rem', color: DOT_COLORS[sev] }}>
-                  <Dot color={DOT_COLORS[sev]} />{counts[sev]}
-                </span>
-              ) : null)}
+          </div>
+          {total > 1 && (
+            <div className="row small" style={{ gap: 4 }}>
+              <span className="muted">Sort by</span>
+              {['severity', 'line'].map(option => (
+                <button
+                  key={option}
+                  className={`btn btn-small ${sortBy === option ? 'btn-ghost' : 'btn-link'}`}
+                  onClick={() => setSortBy(option)}
+                >
+                  {option === 'severity' ? 'Severity' : 'Line'}
+                </button>
+              ))}
             </div>
           )}
         </div>
 
-        {total > 1 && (
-          <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-            {['severity', 'line'].map(s => (
-              <button
-                key={s}
-                onClick={() => setSortBy(s)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  fontSize: '0.72rem',
-                  color: sortBy === s ? 'var(--accent)' : 'var(--text-muted)',
-                  cursor: 'pointer',
-                  padding: '0 0 2px',
-                  borderBottom: sortBy === s ? '1px solid var(--accent)' : '1px solid transparent',
-                  transition: `color var(--duration-fast)`,
-                }}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="stats">
+          {LEVELS.map(({ key, label }) => (
+            <div key={key} className={`stat ${counts[key] ? `stat-${key.toLowerCase()}` : ''}`}>
+              <div className="stat-count">{counts[key]}</div>
+              <div className="small muted">{label}</div>
+            </div>
+          ))}
+        </div>
       </div>
 
-      {total === 0 ? (
-        <EmptyState icon="[✓]" message="no issues found" />
-      ) : (
-        sorted.map((v, i) => (
-          <VulnerabilityCard
-            key={`${v.type}-${v.line ?? i}`}
-            vuln={v}
-            style={{ animationDelay: `${i * 0.04}s` }}
-          />
-        ))
-      )}
+      {sorted.map((v, i) => (
+        <VulnerabilityCard key={`${v.type}-${v.line ?? 'x'}-${i}`} vuln={v} onLineClick={onLineClick} />
+      ))}
     </div>
   );
 }
