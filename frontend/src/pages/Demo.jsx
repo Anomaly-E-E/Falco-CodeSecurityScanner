@@ -11,10 +11,6 @@ export default function Demo() {
   return (
     <div className="section" style={{ paddingTop: 72 }}>
       <div className="section-head reveal">
-        <span className="eyebrow glass">
-          <span className="eyebrow-dot" />
-          Precomputed example
-        </span>
         <h1 className="h2">See a scan without signing up</h1>
         <p className="lead">
           These are real results for deliberately vulnerable code, saved ahead of time.

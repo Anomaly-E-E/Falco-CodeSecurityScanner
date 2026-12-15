@@ -16,7 +16,7 @@ const PREVIEW_FLAGGED = 4;
 
 const STATS = [
   { value: 4, label: 'Languages supported' },
-  { value: 10, label: 'OWASP Top 10 categories mapped' },
+  { value: 10, label: 'OWASP Top 10 categories' },
   { value: 20000, label: 'Characters per scan' },
   { value: 10, label: 'Free scans to start' },
 ];
@@ -164,10 +164,6 @@ export default function Landing() {
     <>
       <section className="hero">
         <div className="hero-copy">
-          <span className="eyebrow glass reveal">
-            <span className="eyebrow-dot" />
-            Code security scanner
-          </span>
           <h1 className="display reveal" style={{ '--delay': '0.08s' }}>
             Find <span className="gradient-text">security flaws</span> before they ship.
           </h1>

@@ -14,23 +14,42 @@ export default function CountUp({ value, duration = 1200 }) {
     }
 
     let frame = 0;
-    const io = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      io.disconnect();
-      const start = performance.now();
+    let fallback = 0;
+    let started = false;
+
+    function start() {
+      if (started) return;
+      started = true;
+      // if animation frames are paused (background tab), still end on the real value
+      fallback = setTimeout(() => setShown(value), duration + 200);
+      const begin = performance.now();
       function tick(now) {
-        const t = Math.min(1, (now - start) / duration);
-        const eased = 1 - Math.pow(1 - t, 3);
-        setShown(Math.round(value * eased));
-        if (t < 1) frame = requestAnimationFrame(tick);
+        const t = (now - begin) / duration;
+        if (t >= 1) {
+          setShown(value); // always land on the exact number
+          return;
+        }
+        setShown(Math.round(value * (1 - Math.pow(1 - t, 3))));
+        frame = requestAnimationFrame(tick);
       }
       frame = requestAnimationFrame(tick);
-    }, { threshold: 0.5 });
+    }
 
-    io.observe(el);
+    const io = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        io.disconnect();
+        start();
+      }
+    }, { threshold: 0 });
+
+    const rect = el.getBoundingClientRect();
+    if (rect.top < window.innerHeight && rect.bottom > 0) start();
+    else io.observe(el);
+
     return () => {
       io.disconnect();
       cancelAnimationFrame(frame);
+      clearTimeout(fallback);
     };
   }, [value, duration]);
 

@@ -74,7 +74,7 @@ export default function ScrollStory() {
       <div className="story-stage">
         <div className="story-inner">
           <div className="story-captions">
-            <p className="eyebrow glass"><span className="eyebrow-dot" />How it works</p>
+            <p className="label">How it works</p>
             <div className="story-caption-stack">
               {STEPS.map((s, i) => (
                 <div

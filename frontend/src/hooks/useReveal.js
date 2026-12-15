@@ -17,22 +17,34 @@ export default function useReveal() {
           io.unobserve(entry.target);
         }
       });
-    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+    // threshold 0 so very tall elements still trigger as soon as they enter
+    }, { threshold: 0, rootMargin: '0px 0px -8% 0px' });
 
-    let frame = 0;
-    function watchNew() {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        document.querySelectorAll('.reveal:not(.visible)').forEach(el => io.observe(el));
+    function scan() {
+      document.querySelectorAll('.reveal:not(.visible)').forEach(el => {
+        // already on screen: show it now instead of waiting for the observer
+        const rect = el.getBoundingClientRect();
+        if (rect.top < window.innerHeight && rect.bottom > 0 && rect.width > 0) {
+          el.classList.add('visible');
+        } else {
+          io.observe(el);
+        }
       });
     }
 
-    watchNew();
-    const mo = new MutationObserver(watchNew);
+    // batch DOM changes (a page or scan result rendering) into one scan
+    let timer = 0;
+    function scheduleScan() {
+      clearTimeout(timer);
+      timer = setTimeout(scan, 30);
+    }
+
+    scan();
+    const mo = new MutationObserver(scheduleScan);
     mo.observe(document.body, { childList: true, subtree: true });
 
     return () => {
-      cancelAnimationFrame(frame);
+      clearTimeout(timer);
       io.disconnect();
       mo.disconnect();
     };
