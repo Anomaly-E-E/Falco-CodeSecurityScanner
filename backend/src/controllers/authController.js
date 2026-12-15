@@ -9,9 +9,9 @@ const SIGNUP_CREDITS = 10;
 
 async function register(req, res) {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
 
-    if (!email || !password) {
+    if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
       return res.status(400).json({ error: 'Email and password are required' });
     }
 
@@ -52,6 +52,9 @@ async function register(req, res) {
       .single();
 
     if (insertError) {
+      if (insertError.code === '23505') {
+        return res.status(409).json({ error: 'Email already registered' });
+      }
       console.error('Database error during registration:', insertError.message);
       return res.status(500).json({ error: 'Failed to create account' });
     }
@@ -77,9 +80,9 @@ async function register(req, res) {
 
 async function verifyEmail(req, res) {
   try {
-    const { token } = req.body;
+    const { token } = req.body || {};
 
-    if (!token) {
+    if (typeof token !== 'string' || !token) {
       return res.status(400).json({ error: 'Verification token is required' });
     }
 
@@ -121,9 +124,9 @@ async function verifyEmail(req, res) {
 
 async function login(req, res) {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
 
-    if (!email || !password) {
+    if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
       return res.status(400).json({ error: 'Email and password are required' });
     }
 
@@ -136,6 +139,12 @@ async function login(req, res) {
       .single();
 
     // same message for unknown email and wrong password so attackers can't probe for accounts
+    // PGRST116 = no rows; anything else is a real database problem
+    if (findError && findError.code !== 'PGRST116') {
+      console.error('Database error during login:', findError.message);
+      return res.status(500).json({ error: 'An error occurred during login' });
+    }
+
     if (findError || !user) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }

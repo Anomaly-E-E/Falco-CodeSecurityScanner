@@ -10,7 +10,7 @@ async function analyzeScan(req, res) {
   let previousCredits = null;
 
   try {
-    const { code } = req.body;
+    const { code } = req.body || {};
 
     if (typeof code !== 'string' || code.trim().length === 0) {
       return res.status(400).json({ error: 'Code is required' });
