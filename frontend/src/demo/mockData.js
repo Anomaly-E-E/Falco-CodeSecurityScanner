@@ -1,68 +1,138 @@
-export const MOCK_USER = {
-  id: 'demo-user',
-  email: 'demo@falco.dev',
-  credits: 7,
-  isVerified: true,
-};
+// Precomputed results for the public demo page. No API calls are made in demo mode.
 
-export const MOCK_SCAN = {
-  id: 'scan-001',
-  language: 'python',
-  codeLength: 218,
-  vulnerabilitiesCount: 3,
-  creditsRemaining: 7,
-  scannedAt: new Date().toISOString(),
-  vulnerabilities: [
-    {
-      line: 4,
-      severity: 'HIGH',
-      type: 'SQL Injection',
-      problem: 'User input is concatenated directly into a database query. An attacker can manipulate the query to read, modify, or delete data they should not have access to.',
-      attack: 'Craft an input like \'OR 1=1-- to bypass authentication checks or append additional statements to extract sensitive rows from the database.',
-      fix: `cursor.execute("SELECT * FROM users WHERE name = ?", (username,))`,
-    },
-    {
-      line: 7,
-      severity: 'HIGH',
-      type: 'Hardcoded Credential',
-      problem: 'A password is stored in plain text inside the source code. Anyone who can read this file — including via version control history — can obtain the credential.',
-      attack: 'An attacker with repo read access extracts the credential and uses it to authenticate as an administrator without any brute-force attempt.',
-      fix: `import os\npassword = os.environ["ADMIN_PASSWORD"]`,
-    },
-    {
-      line: 12,
-      severity: 'LOW',
-      type: 'Missing Input Validation',
-      problem: 'Data from an external source is used without checking its type or length first. Unexpected values can cause crashes or unexpected application behavior downstream.',
-      attack: 'Submit an oversized or malformed value to trigger an unhandled exception that leaks a stack trace, revealing internal file paths and library versions.',
-      fix: `if not isinstance(value, str) or len(value) > 256:\n    raise ValueError("Invalid input")`,
-    },
-  ],
-};
+const pythonCode = `import sqlite3
 
-export const MOCK_HISTORY = [
+DB_PASSWORD = "admin123"
+
+def find_user(username):
+    conn = sqlite3.connect("app.db")
+    cursor = conn.cursor()
+    query = "SELECT * FROM users WHERE name = '" + username + "'"
+    cursor.execute(query)
+    return cursor.fetchall()`;
+
+const javascriptCode = `const express = require('express');
+const app = express();
+
+app.get('/search', (req, res) => {
+  const q = req.query.q;
+  res.send('<h1>Results for ' + q + '</h1>');
+});
+
+app.get('/file', (req, res) => {
+  res.sendFile(__dirname + '/files/' + req.query.name);
+});
+
+app.listen(3000);`;
+
+const javaCode = `import java.security.MessageDigest;
+
+public class PasswordUtil {
+    public static byte[] hash(String password) throws Exception {
+        MessageDigest md = MessageDigest.getInstance("MD5");
+        return md.digest(password.getBytes());
+    }
+
+    public static void runReport(String name) throws Exception {
+        Runtime.getRuntime().exec("report.sh " + name);
+    }
+}`;
+
+export const DEMO_SAMPLES = [
   {
-    id: 'scan-001',
+    id: 'python',
+    label: 'Python: login lookup',
     language: 'python',
-    codeLength: 218,
-    vulnerabilitiesCount: 3,
-    status: 'completed',
-    scannedAt: new Date(Date.now() - 2 * 60 * 1000).toISOString(),
+    code: pythonCode,
+    vulnerabilities: [
+      {
+        line: 8,
+        severity: 'HIGH',
+        type: 'SQL Injection',
+        cwe: 'CWE-89',
+        owasp: 'A03:2021 Injection',
+        problem: 'The username is pasted straight into the SQL query, so whatever the user types becomes part of the query.',
+        attack: "Entering ' OR '1'='1 as the username returns every user in the table.",
+        vulnerableCode: `query = "SELECT * FROM users WHERE name = '" + username + "'"\ncursor.execute(query)`,
+        fixedCode: `cursor.execute("SELECT * FROM users WHERE name = ?", (username,))`,
+        fix: 'Use a parameterised query so the input is always treated as data, never as SQL.',
+      },
+      {
+        line: 3,
+        severity: 'HIGH',
+        type: 'Hardcoded Password',
+        cwe: 'CWE-798',
+        owasp: 'A07:2021 Identification and Authentication Failures',
+        problem: 'A database password is written directly in the source code.',
+        attack: 'Anyone who can read the repository, including its git history, can log in to the database.',
+        vulnerableCode: `DB_PASSWORD = "admin123"`,
+        fixedCode: `import os\nDB_PASSWORD = os.environ["DB_PASSWORD"]`,
+        fix: 'Load secrets from environment variables and keep them out of version control.',
+      },
+    ],
   },
   {
-    id: 'scan-002',
+    id: 'javascript',
+    label: 'JavaScript: Express routes',
     language: 'javascript',
-    codeLength: 145,
-    vulnerabilitiesCount: 1,
-    status: 'completed',
-    scannedAt: new Date(Date.now() - 18 * 60 * 60 * 1000).toISOString(),
+    code: javascriptCode,
+    vulnerabilities: [
+      {
+        line: 6,
+        severity: 'HIGH',
+        type: 'Cross-Site Scripting (XSS)',
+        cwe: 'CWE-79',
+        owasp: 'A03:2021 Injection',
+        problem: 'The search term is inserted into HTML without escaping, so the browser will run any script inside it.',
+        attack: 'A link with ?q=<script>...</script> runs the attacker\'s JavaScript in the victim\'s browser and can steal their session.',
+        vulnerableCode: `res.send('<h1>Results for ' + q + '</h1>');`,
+        fixedCode: `const escapeHtml = s => String(s).replace(/[&<>"']/g, c => \`&#\${c.charCodeAt(0)};\`);\nres.send('<h1>Results for ' + escapeHtml(q) + '</h1>');`,
+        fix: 'Escape user input before putting it in HTML, or use a template engine that escapes by default.',
+      },
+      {
+        line: 10,
+        severity: 'HIGH',
+        type: 'Path Traversal',
+        cwe: 'CWE-22',
+        owasp: 'A01:2021 Broken Access Control',
+        problem: 'The file name comes from the user and is joined to a folder path without any checks.',
+        attack: 'Requesting ?name=../../etc/passwd reads files outside the intended folder.',
+        vulnerableCode: `res.sendFile(__dirname + '/files/' + req.query.name);`,
+        fixedCode: `res.sendFile(path.basename(req.query.name), { root: path.join(__dirname, 'files') });`,
+        fix: 'Strip directory parts from the name and serve files relative to a fixed root folder.',
+      },
+    ],
   },
   {
-    id: 'scan-003',
+    id: 'java',
+    label: 'Java: password utility',
     language: 'java',
-    codeLength: 312,
-    vulnerabilitiesCount: 0,
-    status: 'completed',
-    scannedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+    code: javaCode,
+    vulnerabilities: [
+      {
+        line: 10,
+        severity: 'HIGH',
+        type: 'Command Injection',
+        cwe: 'CWE-78',
+        owasp: 'A03:2021 Injection',
+        problem: 'User input is added to a shell command string, so extra commands can be slipped in.',
+        attack: 'A name like "x; cat /etc/passwd" runs a second command on the server.',
+        vulnerableCode: `Runtime.getRuntime().exec("report.sh " + name);`,
+        fixedCode: `new ProcessBuilder("report.sh", name).start();`,
+        fix: 'Pass arguments as a list so they are never parsed by a shell.',
+      },
+      {
+        line: 5,
+        severity: 'MEDIUM',
+        type: 'Weak Password Hashing',
+        cwe: 'CWE-328',
+        owasp: 'A02:2021 Cryptographic Failures',
+        problem: 'MD5 is fast and broken, so hashed passwords can be cracked quickly.',
+        attack: 'If the database leaks, an attacker can recover most passwords with off-the-shelf cracking tools.',
+        vulnerableCode: `MessageDigest md = MessageDigest.getInstance("MD5");`,
+        fixedCode: `String hashed = BCrypt.hashpw(password, BCrypt.gensalt());`,
+        fix: 'Use a slow, salted password hash such as bcrypt or Argon2.',
+      },
+    ],
   },
 ];
