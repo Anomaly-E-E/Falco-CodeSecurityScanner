@@ -27,8 +27,8 @@ export default function ScanHistoryTable({ refreshKey }) {
     api.get(`/scans/history?page=${page}&limit=${PAGE_SIZE}`).then(({ ok, data, error: err }) => {
       if (cancelled) return;
       if (ok) {
-        setScans(data.scans);
-        setTotal(data.totalScans);
+        setScans(data.scans || []);
+        setTotal(data.totalScans || 0);
       } else {
         setError(err || 'Could not load scan history');
       }
@@ -54,7 +54,7 @@ export default function ScanHistoryTable({ refreshKey }) {
     <div>
       <div className="panel" style={{ padding: 0, overflow: 'hidden' }}>
         {scans.map(scan => (
-          <button key={scan.id} className="list-row" onClick={() => navigate(`/scans/${scan.id}`)}>
+          <button key={scan.id} type="button" className="list-row" onClick={() => navigate(`/scans/${scan.id}`)}>
             <span className="row">
               <LanguageTag language={scan.language} />
               <span className="small muted">{formatDate(scan.scannedAt)}</span>
@@ -70,11 +70,11 @@ export default function ScanHistoryTable({ refreshKey }) {
 
       {totalPages > 1 && (
         <div className="row" style={{ justifyContent: 'space-between', marginTop: 12 }}>
-          <button className="btn btn-ghost btn-small" onClick={() => setPage(p => p - 1)} disabled={page === 1}>
+          <button type="button" className="btn btn-ghost btn-small" onClick={() => setPage(p => p - 1)} disabled={page === 1}>
             Previous
           </button>
           <span className="small muted">Page {page} of {totalPages}</span>
-          <button className="btn btn-ghost btn-small" onClick={() => setPage(p => p + 1)} disabled={page >= totalPages}>
+          <button type="button" className="btn btn-ghost btn-small" onClick={() => setPage(p => p + 1)} disabled={page >= totalPages}>
             Next
           </button>
         </div>

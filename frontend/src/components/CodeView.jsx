@@ -1,4 +1,5 @@
 import React from 'react';
+import { normalizeSeverity, normalizeLine } from '../utils/severity';
 
 const SEVERITY_RANK = { HIGH: 3, MEDIUM: 2, LOW: 1 };
 
@@ -6,10 +7,12 @@ const SEVERITY_RANK = { HIGH: 3, MEDIUM: 2, LOW: 1 };
 function flaggedLines(vulnerabilities) {
   const lines = {};
   for (const v of vulnerabilities) {
-    if (!v.line) continue;
-    const current = lines[v.line];
-    if (!current || SEVERITY_RANK[v.severity] > SEVERITY_RANK[current]) {
-      lines[v.line] = v.severity;
+    const line = normalizeLine(v.line);
+    if (!line) continue;
+    const severity = normalizeSeverity(v.severity);
+    const current = lines[line];
+    if (!current || SEVERITY_RANK[severity] > SEVERITY_RANK[current]) {
+      lines[line] = severity;
     }
   }
   return lines;

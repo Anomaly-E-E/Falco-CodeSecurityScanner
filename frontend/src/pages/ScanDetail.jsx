@@ -12,13 +12,19 @@ export default function ScanDetail() {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    let cancelled = false;
     setLoading(true);
     setError('');
+    setScan(null);
+
     api.get(`/scans/${id}`).then(({ ok, data, error: err }) => {
+      if (cancelled) return;
       if (ok) setScan(data);
       else setError(err);
       setLoading(false);
     });
+
+    return () => { cancelled = true; };
   }, [id]);
 
   return (

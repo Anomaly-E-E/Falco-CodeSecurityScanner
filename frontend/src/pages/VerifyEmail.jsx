@@ -18,7 +18,7 @@ export default function VerifyEmail() {
     sent.current = true;
     api.post('/auth/verify-email', { token }).then(({ ok, data, error }) => {
       setStatus(ok ? 'success' : 'error');
-      setMessage(ok ? data.message : error);
+      setMessage(ok ? (data.message || 'Email verified. You can now sign in.') : error);
     });
   }, [token]);
 

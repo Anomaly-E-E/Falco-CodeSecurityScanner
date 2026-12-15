@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import VulnerabilityCard from './VulnerabilityCard';
 import LanguageTag from './LanguageTag';
+import { normalizeSeverity, normalizeLine } from '../utils/severity';
 
 const SEVERITY_ORDER = { HIGH: 0, MEDIUM: 1, LOW: 2 };
 const LEVELS = [
@@ -12,25 +13,31 @@ const LEVELS = [
 export default function ScanResults({ vulnerabilities, language, onLineClick }) {
   const [sortBy, setSortBy] = useState('severity');
 
+  // id keeps each card's open/closed state attached to the right finding when re-sorting
+  const items = useMemo(() => vulnerabilities.map((v, i) => ({
+    ...v,
+    id: i,
+    severity: normalizeSeverity(v.severity),
+    line: normalizeLine(v.line),
+  })), [vulnerabilities]);
+
   const counts = useMemo(() => {
     const result = { HIGH: 0, MEDIUM: 0, LOW: 0 };
-    for (const v of vulnerabilities) {
-      if (result[v.severity] !== undefined) result[v.severity]++;
-    }
+    for (const v of items) result[v.severity]++;
     return result;
-  }, [vulnerabilities]);
+  }, [items]);
 
   const sorted = useMemo(() => {
-    const copy = [...vulnerabilities];
+    const copy = [...items];
     if (sortBy === 'severity') {
-      copy.sort((a, b) => (SEVERITY_ORDER[a.severity] ?? 3) - (SEVERITY_ORDER[b.severity] ?? 3));
+      copy.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
     } else {
       copy.sort((a, b) => (a.line ?? Infinity) - (b.line ?? Infinity));
     }
     return copy;
-  }, [vulnerabilities, sortBy]);
+  }, [items, sortBy]);
 
-  const total = vulnerabilities.length;
+  const total = items.length;
 
   return (
     <div>
@@ -48,6 +55,8 @@ export default function ScanResults({ vulnerabilities, language, onLineClick }) 
               {['severity', 'line'].map(option => (
                 <button
                   key={option}
+                  type="button"
+                  aria-pressed={sortBy === option}
                   className={`btn btn-small ${sortBy === option ? 'btn-ghost' : 'btn-link'}`}
                   onClick={() => setSortBy(option)}
                 >
@@ -68,8 +77,8 @@ export default function ScanResults({ vulnerabilities, language, onLineClick }) 
         </div>
       </div>
 
-      {sorted.map((v, i) => (
-        <VulnerabilityCard key={`${v.type}-${v.line ?? 'x'}-${i}`} vuln={v} onLineClick={onLineClick} />
+      {sorted.map(v => (
+        <VulnerabilityCard key={v.id} vuln={v} onLineClick={onLineClick} />
       ))}
     </div>
   );
