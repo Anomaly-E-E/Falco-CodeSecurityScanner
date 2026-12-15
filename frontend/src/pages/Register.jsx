@@ -1,7 +1,16 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import useAuth from '../hooks/useAuth';
-import { AuthLogo, authWrap, authInner, authCard, authFooter } from '../components/AuthLayout';
+import AuthLayout from '../components/AuthLayout';
+
+// same rules as backend/src/utils/validation.js
+function checkPassword(password) {
+  if (password.length < 8) return 'Password must be at least 8 characters long';
+  if (!/[A-Z]/.test(password)) return 'Password must contain at least one uppercase letter';
+  if (!/[a-z]/.test(password)) return 'Password must contain at least one lowercase letter';
+  if (!/[0-9]/.test(password)) return 'Password must contain at least one number';
+  return '';
+}
 
 export default function Register() {
   const { register } = useAuth();
@@ -15,77 +24,64 @@ export default function Register() {
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
-    if (password !== confirm) { setError('passwords do not match'); return; }
-    if (password.length < 8)  { setError('password must be at least 8 characters'); return; }
+
+    if (password !== confirm) {
+      setError('Passwords do not match');
+      return;
+    }
+    const passwordError = checkPassword(password);
+    if (passwordError) {
+      setError(passwordError);
+      return;
+    }
+
     setLoading(true);
     const result = await register(email, password);
-    if (result.ok) setDone(true);
-    else { setError(result.error); setLoading(false); }
+    if (result.ok) {
+      setDone(true);
+    } else {
+      setError(result.error);
+      setLoading(false);
+    }
   }
 
   if (done) {
     return (
-      <div style={authWrap}>
-        <div style={authInner}>
-          <AuthLogo />
-          <div className="card" style={authCard}>
-            <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.7, marginBottom: 12 }}>
-              check your email — we sent a verification link to{' '}
-              <span style={{ color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', fontSize: '0.8rem' }}>{email}</span>.
-            </p>
-            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-              already verified? <Link to="/login">sign in</Link>
-            </p>
-          </div>
-        </div>
-      </div>
+      <AuthLayout footer={<>Already verified? <Link to="/login">Sign in</Link></>}>
+        <p className="small muted">
+          We sent a verification link to <strong style={{ color: 'var(--text)' }}>{email}</strong>.
+          Open it to activate your account.
+        </p>
+      </AuthLayout>
     );
   }
 
   return (
-    <div style={authWrap}>
-      <div style={authInner}>
-        <AuthLogo />
-        <div className="card" style={authCard}>
-          <p style={{
-            fontSize: '0.75rem',
-            color: 'var(--text-muted)',
-            marginBottom: 18,
-            fontFamily: 'var(--font-mono)',
-            letterSpacing: '0.02em',
-          }}>
-            10 free credits on signup
-          </p>
-          {error && <div className="error-msg">{error}</div>}
-          <form onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label className="form-label">email</label>
-              <input type="email" className="form-input" value={email}
-                onChange={e => setEmail(e.target.value)}
-                placeholder="you@example.com" required autoFocus />
-            </div>
-            <div className="form-group">
-              <label className="form-label">password</label>
-              <input type="password" className="form-input" value={password}
-                onChange={e => setPassword(e.target.value)}
-                placeholder="min. 8 chars, uppercase, number" required />
-            </div>
-            <div className="form-group">
-              <label className="form-label">confirm password</label>
-              <input type="password" className="form-input" value={confirm}
-                onChange={e => setConfirm(e.target.value)}
-                placeholder="same as above" required />
-            </div>
-            <button type="submit" className="btn btn-primary"
-              disabled={loading} style={{ width: '100%', marginTop: 8 }}>
-              {loading ? 'creating account...' : 'create account'}
-            </button>
-          </form>
-          <p style={authFooter}>
-            have an account? <Link to="/login">sign in</Link>
-          </p>
+    <AuthLayout footer={<>Have an account? <Link to="/login">Sign in</Link></>}>
+      <p className="muted small" style={{ marginBottom: 16 }}>New accounts get 10 free scans.</p>
+      {error && <div className="error-msg">{error}</div>}
+      <form onSubmit={handleSubmit}>
+        <div className="form-group">
+          <label className="label" htmlFor="email">Email</label>
+          <input id="email" type="email" className="form-input" value={email}
+            onChange={e => setEmail(e.target.value)}
+            placeholder="you@example.com" required autoFocus />
         </div>
-      </div>
-    </div>
+        <div className="form-group">
+          <label className="label" htmlFor="password">Password</label>
+          <input id="password" type="password" className="form-input" value={password}
+            onChange={e => setPassword(e.target.value)}
+            placeholder="8+ characters, upper, lower and a number" required />
+        </div>
+        <div className="form-group">
+          <label className="label" htmlFor="confirm">Confirm password</label>
+          <input id="confirm" type="password" className="form-input" value={confirm}
+            onChange={e => setConfirm(e.target.value)} required />
+        </div>
+        <button type="submit" className="btn btn-primary btn-block" disabled={loading} style={{ marginTop: 4 }}>
+          {loading ? 'Creating account...' : 'Create account'}
+        </button>
+      </form>
+    </AuthLayout>
   );
 }

@@ -1,9 +1,12 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/client';
 import LoadingSpinner from './LoadingSpinner';
 import EmptyState from './EmptyState';
+import LanguageTag from './LanguageTag';
 import { formatDate } from '../utils/formatDate';
+
+const PAGE_SIZE = 10;
 
 export default function ScanHistoryTable({ refreshKey }) {
   const navigate = useNavigate();
@@ -12,150 +15,67 @@ export default function ScanHistoryTable({ refreshKey }) {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const limit = 10;
 
-  const fetchHistory = useCallback(async (p) => {
+  // a new scan should show up at the top, so jump back to page 1
+  useEffect(() => { setPage(1); }, [refreshKey]);
+
+  useEffect(() => {
+    let cancelled = false;
     setLoading(true);
     setError('');
-    const { ok, data } = await api.get(`/scans/history?page=${p}&limit=${limit}`);
-    if (ok) {
-      setScans(data.scans);
-      setTotal(data.totalScans);
-    } else {
-      setError('failed to load history');
-    }
-    setLoading(false);
-  }, []);
 
-  useEffect(() => { setPage(1); }, [refreshKey]);
-  useEffect(() => { fetchHistory(page); }, [page, fetchHistory]);
+    api.get(`/scans/history?page=${page}&limit=${PAGE_SIZE}`).then(({ ok, data, error: err }) => {
+      if (cancelled) return;
+      if (ok) {
+        setScans(data.scans);
+        setTotal(data.totalScans);
+      } else {
+        setError(err || 'Could not load scan history');
+      }
+      setLoading(false);
+    });
 
-  const totalPages = Math.ceil(total / limit);
+    return () => { cancelled = true; };
+  }, [page, refreshKey]);
+
+  const totalPages = Math.ceil(total / PAGE_SIZE);
 
   if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', padding: '36px 0' }}>
-        <LoadingSpinner />
-      </div>
-    );
+    return <div className="center-state"><LoadingSpinner /></div>;
   }
 
-  if (error) {
-    return (
-      <div style={{ fontSize: '0.82rem', color: 'var(--danger)', padding: '14px 0' }}>
-        {error}
-      </div>
-    );
-  }
+  if (error) return <div className="error-msg">{error}</div>;
 
   if (scans.length === 0) {
-    return <EmptyState icon="[--]" message="no scans yet" />;
+    return <div className="panel"><EmptyState message="No scans yet." /></div>;
   }
 
   return (
     <div>
-      <div style={{
-        border: '1px solid var(--border)',
-        borderRadius: 'var(--radius-lg)',
-        overflow: 'hidden',
-      }}>
-        {scans.map((scan, i) => (
-          <div
-            key={scan.id}
-            onClick={() => navigate(`/scans/${scan.id}`)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '13px 16px',
-              borderBottom: i < scans.length - 1 ? '1px solid var(--border-subtle)' : 'none',
-              cursor: 'pointer',
-              transition: `background var(--duration-fast)`,
-              background: 'var(--bg-card)',
-              gap: 14,
-            }}
-            onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-elevated)'}
-            onMouseLeave={e => e.currentTarget.style.background = 'var(--bg-card)'}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-              <span style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: '0.7rem',
-                color: 'var(--accent)',
-                border: '1px solid var(--accent)',
-                padding: '2px 7px',
-                borderRadius: 'var(--radius-sm)',
-                opacity: 0.7,
-                flexShrink: 0,
-              }}>
-                {scan.language}
-              </span>
-              <span style={{
-                color: 'var(--text-muted)',
-                fontSize: '0.78rem',
-                fontFamily: 'var(--font-mono)',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}>
-                {formatDate(scan.scannedAt)}
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
-              <span style={{
-                fontSize: '0.78rem',
-                fontWeight: 500,
-                color: scan.vulnerabilitiesCount > 0 ? 'var(--danger)' : 'var(--success)',
-              }}>
-                {scan.vulnerabilitiesCount > 0 ? `${scan.vulnerabilitiesCount} found` : 'clean'}
-              </span>
-              <span style={{ fontSize: '0.78rem', color: 'var(--accent)' }}>→</span>
-            </div>
-          </div>
+      <div className="panel" style={{ padding: 0, overflow: 'hidden' }}>
+        {scans.map(scan => (
+          <button key={scan.id} className="list-row" onClick={() => navigate(`/scans/${scan.id}`)}>
+            <span className="row">
+              <LanguageTag language={scan.language} />
+              <span className="small muted">{formatDate(scan.scannedAt)}</span>
+            </span>
+            <span className="small" style={{ color: scan.vulnerabilitiesCount > 0 ? 'var(--high)' : 'var(--low)' }}>
+              {scan.vulnerabilitiesCount > 0
+                ? `${scan.vulnerabilitiesCount} issue${scan.vulnerabilitiesCount === 1 ? '' : 's'}`
+                : 'No issues'}
+            </span>
+          </button>
         ))}
       </div>
 
       {totalPages > 1 && (
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginTop: 14,
-          padding: '0 4px',
-        }}>
-          <button
-            onClick={() => setPage(p => p - 1)}
-            disabled={page === 1}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: page === 1 ? 'var(--border-light)' : 'var(--text-secondary)',
-              fontSize: '0.82rem',
-              fontFamily: 'var(--font-mono)',
-              cursor: page === 1 ? 'default' : 'pointer',
-              padding: 0,
-            }}
-          >
-            ← prev
+        <div className="row" style={{ justifyContent: 'space-between', marginTop: 12 }}>
+          <button className="btn btn-ghost btn-small" onClick={() => setPage(p => p - 1)} disabled={page === 1}>
+            Previous
           </button>
-          <span style={{ color: 'var(--text-muted)', fontSize: '0.72rem', fontFamily: 'var(--font-mono)' }}>
-            {page} / {totalPages}
-          </span>
-          <button
-            onClick={() => setPage(p => p + 1)}
-            disabled={page >= totalPages}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: page >= totalPages ? 'var(--border-light)' : 'var(--text-secondary)',
-              fontSize: '0.82rem',
-              fontFamily: 'var(--font-mono)',
-              cursor: page >= totalPages ? 'default' : 'pointer',
-              padding: 0,
-            }}
-          >
-            next →
+          <span className="small muted">Page {page} of {totalPages}</span>
+          <button className="btn btn-ghost btn-small" onClick={() => setPage(p => p + 1)} disabled={page >= totalPages}>
+            Next
           </button>
         </div>
       )}

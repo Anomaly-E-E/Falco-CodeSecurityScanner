@@ -1,67 +1,51 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import api from '../api/client';
 import LoadingSpinner from '../components/LoadingSpinner';
-import { AuthLogo, authWrap, authInner, authCard } from '../components/AuthLayout';
+import AuthLayout from '../components/AuthLayout';
 
 export default function VerifyEmail() {
   const [params] = useSearchParams();
-  const [status, setStatus] = useState('verifying');
-  const [message, setMessage] = useState('');
-
   const token = params.get('token');
+  const [status, setStatus] = useState(token ? 'verifying' : 'error');
+  const [message, setMessage] = useState(token ? '' : 'No verification token found in the link.');
+
+  // the token is single-use, so make sure we only send it once (StrictMode runs effects twice in dev)
+  const sent = useRef(false);
 
   useEffect(() => {
-    if (!token) {
-      setStatus('error');
-      setMessage('no verification token found in the URL.');
-      return;
-    }
+    if (!token || sent.current) return;
+    sent.current = true;
     api.post('/auth/verify-email', { token }).then(({ ok, data, error }) => {
-      if (ok) { setStatus('success'); setMessage(data.message); }
-      else    { setStatus('error');   setMessage(error); }
+      setStatus(ok ? 'success' : 'error');
+      setMessage(ok ? data.message : error);
     });
   }, [token]);
 
   return (
-    <div style={authWrap}>
-      <div style={authInner}>
-        <AuthLogo />
-        <div className="card" style={{ ...authCard, textAlign: 'center' }}>
-          {status === 'verifying' && (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-              <LoadingSpinner size={20} />
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>verifying...</p>
-            </div>
-          )}
+    <AuthLayout>
+      <div style={{ textAlign: 'center' }}>
+        {status === 'verifying' && (
+          <div className="center-state" style={{ padding: 0 }}>
+            <LoadingSpinner />
+            <p className="muted small">Verifying your email...</p>
+          </div>
+        )}
 
-          {status === 'success' && (
-            <>
-              <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--success)', marginBottom: 12, letterSpacing: '0.06em' }}>
-                [verified]
-              </p>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginBottom: 20, lineHeight: 1.7 }}>
-                {message}
-              </p>
-              <Link to="/login" className="btn btn-primary" style={{ display: 'flex', justifyContent: 'center' }}>
-                sign in
-              </Link>
-            </>
-          )}
+        {status === 'success' && (
+          <>
+            <div className="success-msg">{message}</div>
+            <Link to="/login" className="btn btn-primary btn-block">Sign in</Link>
+          </>
+        )}
 
-          {status === 'error' && (
-            <>
-              <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--danger)', marginBottom: 12 }}>
-                [failed]
-              </p>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginBottom: 20, lineHeight: 1.7 }}>
-                {message}
-              </p>
-              <Link to="/login" style={{ fontSize: '0.85rem' }}>back to sign in</Link>
-            </>
-          )}
-        </div>
+        {status === 'error' && (
+          <>
+            <div className="error-msg">{message}</div>
+            <Link to="/login" className="small">Back to sign in</Link>
+          </>
+        )}
       </div>
-    </div>
+    </AuthLayout>
   );
 }
