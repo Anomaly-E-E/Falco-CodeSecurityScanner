@@ -102,11 +102,16 @@ All work is on the `improvements` branch.
 - The JWT is kept in `localStorage`. That's simple but readable by any XSS; an httpOnly cookie would be safer if the app grows.
 - If deployed behind a proxy (Render, Heroku, Nginx), add `app.set('trust proxy', 1)` or every user will share one rate-limit bucket.
 - Eval suite now has 9 vulnerable samples + 1 clean one.
+- Frontend handles old or odd scan data: severity and line are normalized in one helper (`utils/severity.js`), so lowercase/missing severity or a string line can't break counts, sorting or highlighting.
+- Result cards are keyed by their original position, so re-sorting doesn't move a card's open/closed state to a different finding.
+- The CWE tag only becomes a link when it contains a number. The copy button falls back to `execCommand` when the clipboard API isn't available (plain http).
+- The scan detail page ignores late responses when you switch scans, so it can't show the wrong scan.
+- Buttons have explicit `type`, and the login/register inputs have `autoComplete` so password managers work.
 
 ### Tests run
 - `npm test` (backend): 29 unit tests pass (findings parser, validation, language detection, JWT).
-- Backend smoke test with dummy env vars: `/health` 200, protected routes 401 without a token, rate-limit headers present, CORS header correct, oversized body 413.
-- `npm run build` (frontend) passes.
+- Backend smoke test on the final code with dummy env vars: `/health` 200, non-string login 400, malformed JSON 400, protected routes 401 without a token, rate-limit headers present (earlier run also confirmed the CORS header and 413 for oversized bodies).
+- `npm run build` (frontend) passes after all fixes.
 - **Not tested yet**: a real scan against Gemini + Supabase, and `npm run eval`. Both need the real keys in `backend/.env`.
 
 ## Not finished / what I'd do next
