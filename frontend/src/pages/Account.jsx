@@ -35,7 +35,7 @@ export default function Account() {
           </div>
           <div className="kv">
             <span>Status</span>
-            <span className="status-dot" style={{ color: user?.isVerified === false ? 'var(--medium)' : 'var(--low)' }}>
+            <span className="status-dot" style={{ color: user?.isVerified === false ? 'var(--medium)' : 'var(--accent)' }}>
               {user?.isVerified === false ? 'Not verified' : 'Verified'}
             </span>
           </div>

@@ -34,7 +34,7 @@ export default function Logo({ size = 26 }) {
           width="2.5"
           height="2.5"
           rx="0.5"
-          fill={p.eye ? 'var(--logo-eye, #3ddc84)' : 'var(--logo-ink, #eceef2)'}
+          fill={p.eye ? 'var(--logo-eye, #f5a524)' : 'var(--logo-ink, #eceef2)'}
         />
       ))}
     </svg>

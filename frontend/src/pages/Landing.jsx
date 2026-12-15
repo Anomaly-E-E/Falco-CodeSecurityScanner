@@ -1,24 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import CountUp from '../components/CountUp';
+import HeroSequence from '../components/HeroSequence';
+import CveFeed from '../components/CveFeed';
+import Terminal from '../components/Terminal';
 import ScrollStory from '../components/ScrollStory';
 import ScrollStatement from '../components/ScrollStatement';
 
-const PREVIEW_CODE = [
-  'def find_user(username):',
-  '    conn = sqlite3.connect("app.db")',
-  '    cursor = conn.cursor()',
-  '    query = "SELECT * FROM users WHERE name = \'" + username + "\'"',
-  '    cursor.execute(query)',
-  '    return cursor.fetchall()',
-];
-const PREVIEW_FLAGGED = 4;
-
 const STATS = [
-  { value: 4, label: 'Languages supported' },
-  { value: 10, label: 'OWASP Top 10 categories' },
-  { value: 20000, label: 'Characters per scan' },
-  { value: 10, label: 'Free scans to start' },
+  { value: 4, label: 'languages' },
+  { value: 10, label: 'owasp top 10', format: (n) => `A01–A${String(Math.max(1, n)).padStart(2, '0')}` },
+  { value: 20, label: 'chars per scan', format: (n) => `${n}k` },
+  { value: 10, label: 'free scans' },
 ];
 
 const icon = (path) => (
@@ -37,19 +30,19 @@ const FEATURES = [
   {
     title: 'Suggested fixes, side by side',
     text: 'See the vulnerable line next to a secure rewrite, then copy it in one click.',
-    tint: 'tint-green',
+    tint: 'tint-plain',
     icon: icon(<><rect x="3" y="4" width="8" height="16" rx="2" /><rect x="13" y="4" width="8" height="16" rx="2" /></>),
   },
   {
     title: 'CWE and OWASP tags',
     text: 'Findings are mapped to CWE ids and the OWASP Top 10, so you know what you are dealing with.',
-    tint: 'tint-amber',
+    tint: '',
     icon: icon(<><path d="M20 12l-8 8-9-9V3h8z" /><circle cx="7.5" cy="7.5" r="1.5" /></>),
   },
   {
     title: 'Severity breakdown',
     text: 'High, medium and low counts at a glance. Sort by severity or by line.',
-    tint: 'tint-coral',
+    tint: 'tint-plain',
     icon: icon(<><path d="M4 20V14M10 20V8M16 20v-4M22 20H2" /></>),
   },
   {
@@ -61,7 +54,7 @@ const FEATURES = [
   {
     title: 'Scan history',
     text: 'Every scan is saved with its findings, so you can come back to it later.',
-    tint: 'tint-amber',
+    tint: '',
     icon: icon(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>),
   },
 ];
@@ -92,38 +85,11 @@ const FAQS = [
   },
 ];
 
-function ProductPreview() {
+function SectionTitle({ children }) {
   return (
-    <div className="preview reveal reveal-scale" style={{ '--delay': '0.25s' }}>
-      <div className="preview-parallax">
-        <div className="glass preview-window">
-          <div className="preview-chrome">
-            <span /><span /><span />
-            <p className="small faint">users.py</p>
-          </div>
-          <pre className="preview-code">
-            {PREVIEW_CODE.map((line, i) => (
-              <div key={i} className={i + 1 === PREVIEW_FLAGGED ? 'preview-line flagged' : 'preview-line'}>
-                <span className="preview-num">{i + 1}</span>
-                <span>{line}</span>
-              </div>
-            ))}
-          </pre>
-        </div>
-
-        <div className="glass glass-strong preview-finding">
-          <div className="row" style={{ gap: 8 }}>
-            <span className="tag tag-high">High</span>
-            <span className="preview-finding-title">SQL Injection</span>
-          </div>
-          <p className="small muted">Line {PREVIEW_FLAGGED} builds a query from user input.</p>
-          <div className="row" style={{ gap: 6 }}>
-            <span className="tag">CWE-89</span>
-            <span className="tag">A03 Injection</span>
-          </div>
-        </div>
-      </div>
-    </div>
+    <h2 className="h2 glitch-hover">
+      <span className="glitch" data-text={children}>{children}</span>
+    </h2>
   );
 }
 
@@ -162,33 +128,20 @@ export default function Landing() {
 
   return (
     <>
-      <section className="hero">
-        <div className="hero-copy">
-          <h1 className="display reveal" style={{ '--delay': '0.08s' }}>
-            Find <span className="gradient-text">security flaws</span> before they ship.
-          </h1>
-          <p className="lead reveal" style={{ '--delay': '0.16s' }}>
-            Paste your code and get every vulnerability with its exact line, severity,
-            CWE tag and a ready-to-use fix. In seconds, not days.
-          </p>
-          <div className="row reveal" style={{ '--delay': '0.24s', gap: 12, marginTop: 8 }}>
-            <Link to="/register" className="btn btn-primary btn-large">Get started free</Link>
-            <Link to="/demo" className="btn btn-ghost btn-large">Try the demo</Link>
-          </div>
-          <p className="small faint reveal" style={{ '--delay': '0.3s' }}>10 free scans. No card needed.</p>
+      <HeroSequence />
+
+      <section className="stat-line" aria-label="Falco in numbers">
+        <div className="stat-line-inner">
+          {STATS.map(stat => (
+            <div key={stat.label} className="stat-item">
+              <p className="stat-value"><CountUp value={stat.value} format={stat.format} /></p>
+              <p className="stat-label">{'// '}{stat.label}</p>
+            </div>
+          ))}
         </div>
-
-        <ProductPreview />
       </section>
 
-      <section className="section stats-strip">
-        {STATS.map((stat, i) => (
-          <div key={stat.label} className="glass stat-tile reveal reveal-scale" style={{ '--delay': `${i * 0.07}s` }}>
-            <p className="stat-tile-value"><CountUp value={stat.value} /></p>
-            <p className="small muted">{stat.label}</p>
-          </div>
-        ))}
-      </section>
+      <CveFeed />
 
       <ScrollStory />
 
@@ -196,7 +149,7 @@ export default function Landing() {
 
       <section className="section anchor" id="features">
         <div className="section-head reveal">
-          <h2 className="h2">Fix it, not just find it</h2>
+          <SectionTitle>Fix it, not just find it</SectionTitle>
           <p className="lead">Results you can act on straight away, written for developers rather than auditors.</p>
         </div>
         <div className="grid-3">
@@ -216,7 +169,7 @@ export default function Landing() {
 
       <section className="section anchor" id="faq">
         <div className="section-head reveal">
-          <h2 className="h2">Questions</h2>
+          <SectionTitle>Questions</SectionTitle>
         </div>
         <div className="faq glass reveal">
           {FAQS.map((item, i) => (
@@ -232,13 +185,16 @@ export default function Landing() {
       </section>
 
       <section className="section">
-        <div className="glass cta-band reveal reveal-scale">
-          <h2 className="h2">Scan your first file in under a minute.</h2>
-          <p className="lead">Create a free account and get 10 scans. No card needed.</p>
-          <div className="row" style={{ justifyContent: 'center', gap: 12 }}>
-            <Link to="/register" className="btn btn-primary btn-large">Get started free</Link>
-            <Link to="/demo" className="btn btn-ghost btn-large">See an example</Link>
+        <div className="glass cta-band cta-split shine reveal reveal-scale">
+          <div className="cta-copy">
+            <SectionTitle>Scan your first file in under a minute.</SectionTitle>
+            <p className="lead">Create a free account and get 10 scans. No card needed.</p>
+            <div className="row" style={{ gap: 12 }}>
+              <Link to="/register" className="btn btn-primary btn-large">Get started free</Link>
+              <Link to="/demo" className="btn btn-ghost btn-large">See an example</Link>
+            </div>
           </div>
+          <Terminal />
         </div>
       </section>
     </>

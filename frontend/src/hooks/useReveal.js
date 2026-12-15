@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 
-// Adds .visible to every .reveal element once it scrolls into view.
-// Called once in App. A MutationObserver picks up .reveal elements that
-// appear later (new pages, scan results), so pages don't need to call it.
+// Adds .visible to .reveal elements as they scroll into view, which plays a
+// one-off entrance animation. Content is visible without the class, so a missed
+// element is never hidden. A MutationObserver picks up elements added later.
 export default function useReveal() {
   useEffect(() => {
     if (!('IntersectionObserver' in window)) {
@@ -17,22 +17,21 @@ export default function useReveal() {
           io.unobserve(entry.target);
         }
       });
-    // threshold 0 so very tall elements still trigger as soon as they enter
-    }, { threshold: 0, rootMargin: '0px 0px -8% 0px' });
+    // a little below the screen, so the animation has started before it's seen
+    }, { threshold: 0, rootMargin: '0px 0px 10% 0px' });
 
     function scan() {
+      document.querySelectorAll('.reveal:not(.visible)').forEach(el => io.observe(el));
+    }
+
+    // anything already scrolled past or on screen after 1.5s gets marked too,
+    // in case the observer missed it (e.g. a jump to /#faq)
+    function sweep() {
       document.querySelectorAll('.reveal:not(.visible)').forEach(el => {
-        // already on screen: show it now instead of waiting for the observer
-        const rect = el.getBoundingClientRect();
-        if (rect.top < window.innerHeight && rect.bottom > 0 && rect.width > 0) {
-          el.classList.add('visible');
-        } else {
-          io.observe(el);
-        }
+        if (el.getBoundingClientRect().top < window.innerHeight) el.classList.add('visible');
       });
     }
 
-    // batch DOM changes (a page or scan result rendering) into one scan
     let timer = 0;
     function scheduleScan() {
       clearTimeout(timer);
@@ -40,11 +39,13 @@ export default function useReveal() {
     }
 
     scan();
+    const fallback = setTimeout(sweep, 1500);
     const mo = new MutationObserver(scheduleScan);
     mo.observe(document.body, { childList: true, subtree: true });
 
     return () => {
       clearTimeout(timer);
+      clearTimeout(fallback);
       io.disconnect();
       mo.disconnect();
     };

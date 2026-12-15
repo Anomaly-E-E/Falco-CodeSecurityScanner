@@ -1,14 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { noMotion } from '../utils/motion';
 
 // Counts from 0 to `value` the first time it scrolls into view.
-export default function CountUp({ value, duration = 1200 }) {
+// `format` turns the number into the text shown (e.g. 20 -> "20k").
+export default function CountUp({ value, duration = 1200, format = (n) => n.toLocaleString() }) {
   const ref = useRef(null);
   const [shown, setShown] = useState(0);
 
   useEffect(() => {
     const el = ref.current;
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce || !('IntersectionObserver' in window)) {
+    if (noMotion() || !('IntersectionObserver' in window)) {
       setShown(value);
       return;
     }
@@ -55,8 +56,8 @@ export default function CountUp({ value, duration = 1200 }) {
 
   return (
     <span ref={ref}>
-      <span aria-hidden="true">{shown.toLocaleString()}</span>
-      <span className="sr-only">{value.toLocaleString()}</span>
+      <span aria-hidden="true">{format(shown)}</span>
+      <span className="sr-only">{format(value)}</span>
     </span>
   );
 }

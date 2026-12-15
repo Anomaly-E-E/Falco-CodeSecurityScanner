@@ -1,5 +1,5 @@
-import React from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import Logo from './Logo';
 import useAuth from '../hooks/useAuth';
 import useTopbar from '../hooks/useTopbar';
@@ -23,9 +23,47 @@ function HeaderLink({ link }) {
   return <NavLink to={link.to} className={navClass}>{link.label}</NavLink>;
 }
 
+// amber bar under the hovered link; falls back to the current page's link
+function useNavIndicator() {
+  const navRef = useRef(null);
+  const { pathname } = useLocation();
+  const [bar, setBar] = useState({ left: 0, width: 0, show: false });
+
+  const moveTo = useCallback((link) => {
+    if (!link) {
+      setBar(b => ({ ...b, show: false }));
+      return;
+    }
+    setBar({ left: link.offsetLeft + 14, width: link.offsetWidth - 28, show: true });
+  }, []);
+
+  const reset = useCallback(() => {
+    moveTo(navRef.current?.querySelector('.nav-link.active'));
+  }, [moveTo]);
+
+  useEffect(() => {
+    reset();
+    window.addEventListener('resize', reset);
+    return () => window.removeEventListener('resize', reset);
+  }, [pathname, reset]);
+
+  const handlers = {
+    onMouseOver: (e) => {
+      const link = e.target.closest('.nav-link');
+      if (link) moveTo(link);
+    },
+    onMouseLeave: reset,
+    onFocus: (e) => moveTo(e.target.closest('.nav-link')),
+    onBlur: reset,
+  };
+
+  return { navRef, bar, handlers };
+}
+
 export default function SiteHeader() {
   const { user } = useAuth();
   const { scrolled, menuOpen, setMenuOpen } = useTopbar(24);
+  const { navRef, bar, handlers } = useNavIndicator();
 
   const authButtons = user ? (
     <Link to="/dashboard" className="btn btn-primary btn-small">Open app</Link>
@@ -41,11 +79,16 @@ export default function SiteHeader() {
       <div className={`topbar${scrolled ? ' scrolled' : ''}`}>
         <Link to="/" className="brand">
           <Logo />
-          Falco
+          <span className="glitch" data-text="Falco">Falco</span>
         </Link>
 
-        <nav className="nav-links" aria-label="Main">
+        <nav ref={navRef} className="nav-links" aria-label="Main" {...handlers}>
           {LINKS.map(link => <HeaderLink key={link.to} link={link} />)}
+          <span
+            className="nav-indicator"
+            aria-hidden="true"
+            style={{ width: bar.width, transform: `translateX(${bar.left}px)`, opacity: bar.show ? 1 : 0 }}
+          />
         </nav>
 
         <div className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>

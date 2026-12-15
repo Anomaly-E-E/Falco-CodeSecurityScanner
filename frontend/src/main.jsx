@@ -23,9 +23,12 @@ function ScrollToTop() {
   return null;
 }
 
-// .reveal elements are only hidden once this class is set, so the page still
-// shows everything if JavaScript doesn't run
-document.documentElement.classList.add('js-reveal');
+// ?static (handy for screenshots) and the reduced motion setting both turn off
+// scroll effects and animations; components check for this class too
+const staticMode = new URLSearchParams(window.location.search).has('static');
+if (staticMode || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  document.documentElement.classList.add('no-motion');
+}
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
