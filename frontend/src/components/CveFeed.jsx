@@ -20,12 +20,23 @@ export default function CveFeed() {
     }
     const io = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) {
+        clearTimeout(fallback);
         setPlay(true);
         io.disconnect();
       }
     }, { threshold: 0.3 });
     io.observe(windowRef.current);
-    return () => io.disconnect();
+
+    // if the observer never fires, show the feed anyway after 1.5s
+    const fallback = setTimeout(() => {
+      io.disconnect();
+      setPlay(true);
+    }, 1500);
+
+    return () => {
+      clearTimeout(fallback);
+      io.disconnect();
+    };
   }, []);
 
   return (
