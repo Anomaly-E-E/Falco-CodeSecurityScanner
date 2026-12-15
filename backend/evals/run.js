@@ -1,5 +1,5 @@
 // Runs FalcoAI on deliberately vulnerable samples and reports how many known issues it caught.
-// Usage: npm run eval   (needs GEMINI_API_KEY in backend/.env, uses a few Gemini calls)
+// Usage: npm run eval   (needs GEMINI_API_KEY in backend/.env, uses one Gemini call per sample)
 require('dotenv').config({ quiet: true });
 const fs = require('fs');
 const path = require('path');
@@ -8,6 +8,7 @@ const { analyzeCode } = require('../src/services/scanService');
 const SAMPLES_DIR = path.join(__dirname, 'samples');
 const expected = require('./expected.json');
 const LINE_TOLERANCE = 2;
+const DELAY_MS = 1500;
 
 function isCaught(issue, findings) {
   return findings.some(f =>
@@ -20,6 +21,10 @@ function wait(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+function printRow(file, status, detail) {
+  console.log(file.padEnd(26) + status.padEnd(8) + detail);
+}
+
 async function main() {
   if (!process.env.GEMINI_API_KEY) {
     console.error('GEMINI_API_KEY is missing. Add it to backend/.env and try again.');
@@ -29,43 +34,43 @@ async function main() {
   let totalExpected = 0;
   let totalCaught = 0;
   let falsePositives = 0;
-  let failedFiles = 0;
+  let errored = 0;
 
-  for (const file of Object.keys(expected)) {
-    const code = fs.readFileSync(path.join(SAMPLES_DIR, file), 'utf8');
+  printRow('FILE', 'STATUS', 'DETAILS');
+  console.log('-'.repeat(70));
+
+  const files = Object.keys(expected);
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
     const issues = expected[file];
+    totalExpected += issues.length;
 
-    let findings;
     try {
-      findings = await analyzeCode(code);
+      const code = fs.readFileSync(path.join(SAMPLES_DIR, file), 'utf8');
+      const findings = await analyzeCode(code);
+
+      if (issues.length === 0) {
+        falsePositives += findings.length;
+        printRow(file, findings.length === 0 ? 'PASS' : 'FP', `${findings.length} finding(s) on clean file`);
+      } else {
+        const caught = issues.filter(issue => isCaught(issue, findings)).length;
+        totalCaught += caught;
+        const reported = findings.map(f => `${f.cwe || '?'}@${f.line ?? '?'}`).join(', ') || 'nothing';
+        printRow(file, caught === issues.length ? 'PASS' : 'MISS', `${caught}/${issues.length} caught (reported: ${reported})`);
+      }
     } catch (error) {
-      console.log(`ERROR  ${file}: ${error.message}`);
-      totalExpected += issues.length;
-      failedFiles++;
-      continue;
+      errored++;
+      printRow(file, 'ERROR', error.message);
     }
 
-    if (issues.length === 0) {
-      falsePositives += findings.length;
-      const label = findings.length === 0 ? 'PASS ' : 'FAIL ';
-      console.log(`${label} ${file}: clean sample, ${findings.length} finding(s) reported`);
-    } else {
-      const caught = issues.filter(issue => isCaught(issue, findings)).length;
-      totalExpected += issues.length;
-      totalCaught += caught;
-      const label = caught === issues.length ? 'PASS ' : 'MISS ';
-      const found = findings.map(f => `${f.cwe || '?'}@${f.line ?? '?'}`).join(', ') || 'nothing';
-      console.log(`${label} ${file}: caught ${caught}/${issues.length} (reported: ${found})`);
-    }
-
-    await wait(1500);
+    if (i < files.length - 1) await wait(DELAY_MS);
   }
 
-  const percent = totalExpected ? Math.round((totalCaught / totalExpected) * 100) : 0;
-  console.log('\n' + '-'.repeat(50));
-  console.log(`Caught ${totalCaught} / ${totalExpected} known issues (${percent}%)`);
-  console.log(`False positives on clean samples: ${falsePositives}`);
-  if (failedFiles) console.log(`Samples that errored: ${failedFiles}`);
+  const recall = totalExpected ? Math.round((totalCaught / totalExpected) * 100) : 0;
+  console.log('-'.repeat(70));
+  console.log(`Caught ${totalCaught} / ${totalExpected} expected issues (recall ${recall}%)`);
+  console.log(`False positives on clean files: ${falsePositives}`);
+  if (errored) console.log(`Samples that errored: ${errored}`);
 }
 
 main();
