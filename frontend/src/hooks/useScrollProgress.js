@@ -1,0 +1,39 @@
+import { useEffect, useState } from 'react';
+
+// How far the page has scrolled through a tall section: 0 when its top reaches
+// the top of the screen, 1 when its bottom reaches the bottom of the screen.
+// The value is also written to the section as --p so CSS can animate from it.
+export default function useScrollProgress(ref) {
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let frame = 0;
+
+    function update() {
+      const rect = el.getBoundingClientRect();
+      const distance = rect.height - window.innerHeight;
+      const p = distance > 0 ? Math.min(1, Math.max(0, -rect.top / distance)) : 0;
+      el.style.setProperty('--p', p.toFixed(4));
+      // rounded so React only re-renders about 100 times over the whole section
+      setProgress(Math.round(p * 100) / 100);
+    }
+
+    function onScroll() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(update);
+    }
+
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [ref]);
+
+  return progress;
+}

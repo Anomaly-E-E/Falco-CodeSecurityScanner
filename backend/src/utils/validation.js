@@ -1,6 +1,6 @@
 function isValidEmail(email) {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return emailRegex.test(email);
+    return typeof email === 'string' && emailRegex.test(email);
   }
   
   
@@ -11,6 +11,10 @@ function isValidEmail(email) {
     // - At least one lowercase letter
     // - At least one number
     
+    if (typeof password !== 'string') {
+      return { valid: false, message: 'Password must be a string' };
+    }
+
     if (password.length < 8) {
       return { 
         valid: false, 
@@ -44,7 +48,7 @@ function isValidEmail(email) {
   
   
   function sanitizeEmail(email) {
-    return email.trim().toLowerCase();
+    return typeof email === 'string' ? email.trim().toLowerCase() : '';
   }
   
   module.exports = {

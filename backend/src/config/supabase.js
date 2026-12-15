@@ -31,10 +31,10 @@ async function testConnection() {
     
     if (error) throw error;
     
-    console.log('✅ Supabase connected successfully');
+    console.log('Supabase connected');
     return true;
   } catch (error) {
-    console.error('❌ Supabase connection failed:', error.message);
+    console.error('Supabase connection failed:', error.message);
     return false;
   }
 }
