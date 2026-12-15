@@ -11,7 +11,7 @@ function generateToken(payload, expiresIn = '7d') {
 
     function verifyToken(token) {
         try {
-          return jwt.verify(token, process.env.JWT_SECRET);
+          return jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
         } catch (error) {
           // Token is invalid or expired
           throw new Error('Invalid or expired token');
