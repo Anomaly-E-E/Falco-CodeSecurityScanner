@@ -9,6 +9,8 @@ const authRoutes = require('./src/routes/authRoutes');
 const scanRoutes = require('./src/routes/scanRoutes');
 
 const app = express();
+// behind Vercel's proxy; without this every request shares one rate-limit bucket
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 5000;
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
 
@@ -44,3 +46,5 @@ app.use((err, req, res, next) => {
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);
 });
+
+module.exports = app;

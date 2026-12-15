@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import CountUp from '../components/CountUp';
 import HeroSequence from '../components/HeroSequence';
 import CveFeed from '../components/CveFeed';
+import Marquee from '../components/Marquee';
 import Terminal from '../components/Terminal';
 import ScrollStory from '../components/ScrollStory';
 import ScrollStatement from '../components/ScrollStatement';
@@ -140,6 +141,8 @@ export default function Landing() {
           ))}
         </div>
       </section>
+
+      <Marquee />
 
       <CveFeed />
 
