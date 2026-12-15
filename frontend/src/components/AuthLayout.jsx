@@ -1,46 +1,32 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 
-export function AuthLogo() {
+export default function AuthLayout({ children, footer }) {
   return (
-    <div style={{ textAlign: 'center', marginBottom: 28 }}>
-      <span style={{ color: 'var(--accent)', fontSize: '0.9rem', marginRight: 7 }}>◆</span>
-      <span style={{
-        fontFamily: 'var(--font-mono)',
-        fontWeight: 500,
-        fontSize: '1.1rem',
-        color: 'var(--text-primary)',
-        letterSpacing: '0.06em',
-      }}>
-        falco
-      </span>
-      <p style={{
-        fontFamily: 'var(--font-mono)',
-        fontSize: '0.7rem',
-        color: 'var(--text-muted)',
-        letterSpacing: '0.12em',
-        textTransform: 'uppercase',
-        marginTop: 6,
-      }}>
-        security scanner
-      </p>
+    <div style={{
+      minHeight: '100vh',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: 24,
+    }}>
+      <div style={{ width: '100%', maxWidth: 380 }}>
+        <div style={{ textAlign: 'center', marginBottom: 24 }}>
+          <h1 className="page-title">Falco</h1>
+          <p className="muted small">Code security scanner</p>
+        </div>
+        <div className="panel" style={{ padding: '28px 24px' }}>
+          {children}
+        </div>
+        {footer && (
+          <p className="muted small" style={{ textAlign: 'center', marginTop: 18 }}>
+            {footer}
+          </p>
+        )}
+        <p className="small" style={{ textAlign: 'center', marginTop: 10 }}>
+          <Link to="/demo">Try the demo</Link>
+        </p>
+      </div>
     </div>
   );
 }
-
-export const authWrap = {
-  minHeight: '100vh',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: 24,
-  background: 'var(--bg-primary)',
-};
-
-export const authInner = { width: '100%', maxWidth: 400 };
-export const authCard  = { padding: '32px 28px' };
-export const authFooter = {
-  textAlign: 'center',
-  marginTop: 22,
-  fontSize: '0.82rem',
-  color: 'var(--text-muted)',
-};
