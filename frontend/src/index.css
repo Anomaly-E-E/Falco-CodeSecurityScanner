@@ -661,11 +661,22 @@ a.tag:hover { color: var(--text); text-decoration: none; border-color: var(--tex
 .section-head .lead { margin: 0 auto; }
 
 /* ========== hero sequence ========== */
-/* plays by itself on load; --p (0 -> 1) drives the scan line,
+/* the first headline decodes on load, then scrolling drives the rest: --p (0 -> 1) moves the scan line,
    HeroSequence.jsx decides what each letter shows.
    pulled up under the top bar so the spacing below the bar is set by .hero-inner */
 .hero-seq { position: relative; margin-top: calc(-1 * var(--nav-height)); }
 .hero-stage { display: flex; }
+/* the hero is tall and the stage sticks while you scroll through it, --p (0 -> 1) is set by useScrollProgress */
+.hero-pinned { height: 220vh; }
+.hero-pinned .hero-stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  align-items: center;
+}
+.hero-pinned .hero-inner { padding-top: calc(var(--nav-height) + 24px); padding-bottom: 24px; }
+.hero-pinned.is-intro .hero-scan { opacity: 0; }
 .hero-inner {
   max-width: 1140px;
   width: 100%;
@@ -743,6 +754,8 @@ a.tag:hover { color: var(--text); text-decoration: none; border-color: var(--tex
 @media (max-width: 760px) {
   .hero-inner { padding: calc(var(--nav-height) + 84px) 16px 56px; gap: 18px; }
   .hero-title { font-size: clamp(2.1rem, 10.5vw, 2.6rem); }
+  .hero-pinned { height: 160vh; }
+  .hero-pinned .hero-inner { padding-bottom: 16px; }
 }
 
 /* small parts of the product window, also used by the scroll story */
@@ -1047,7 +1060,8 @@ a.tag:hover { color: var(--text); text-decoration: none; border-color: var(--tex
 .no-motion { scroll-behavior: auto; }
 .no-motion *, .no-motion *::before, .no-motion *::after { animation: none !important; transition: none !important; }
 .no-motion .reveal { opacity: 1; transform: none; }
-.no-motion .story, .no-motion .statement { height: auto; }
+.no-motion .story, .no-motion .statement, .no-motion .hero-pinned { height: auto; }
+.no-motion .hero-pinned .hero-stage { position: static; height: auto; }
 .no-motion .story { padding: 72px 16px; }
 .no-motion .story-stage { display: none; }
 .no-motion .story-stacked { display: block; max-width: 760px; margin: 0 auto; }
