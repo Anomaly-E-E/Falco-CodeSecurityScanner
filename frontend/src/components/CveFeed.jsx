@@ -40,7 +40,7 @@ export default function CveFeed() {
   }, []);
 
   return (
-    <section className="section anchor" id="cves">
+    <section className="section cve-section anchor" id="cves">
       <div className="cve-wrap">
         <div className="cve-copy reveal reveal-left">
           <p className="cve-kicker">// threat feed</p>

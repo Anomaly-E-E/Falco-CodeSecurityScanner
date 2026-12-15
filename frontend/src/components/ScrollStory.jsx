@@ -21,8 +21,9 @@ const STEPS = [
   { title: 'Get the fix', text: 'Each finding comes with the exact line, a severity, and a secure rewrite you can copy.' },
 ];
 
-// The product window. All motion comes from --p (0 to 1) set on the section:
-// 0 - 0.33 lines type in, 0.33 - 0.66 the scan sweeps, 0.66 - 1 the fix slides in.
+// The product window. All motion comes from --p (0 to 1) set on the section,
+// counted from when it starts coming in at the bottom of the screen:
+// 0 - 0.42 the code scrolls in, 0.42 - 0.75 the scan sweeps, 0.8 - 1 the fix slides in.
 function StoryWindow() {
   return (
     <div className="story-window-wrap">
@@ -65,8 +66,8 @@ function StoryWindow() {
 
 export default function ScrollStory() {
   const ref = useRef(null);
-  const progress = useScrollProgress(ref);
-  const step = progress < 0.33 ? 0 : progress < 0.66 ? 1 : 2;
+  const progress = useScrollProgress(ref, { fromEntry: true });
+  const step = progress < 0.45 ? 0 : progress < 0.8 ? 1 : 2;
 
   return (
     <section ref={ref} className="story anchor" id="how" aria-label="How it works">

@@ -1,23 +1,25 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { noMotion } from '../utils/motion';
-import useScrollProgress from '../hooks/useScrollProgress';
 
 const FIRST = ['Find security', 'flaws before', 'they ship.'];
 const SECOND = ['Falco catches', 'them first.'];
 const INTRO_MS = 1200; // first headline decodes from 1s and 0s
-const GLITCH_EVERY_MS = 4000; // then a small glitch every 4-5s
-const GLITCH_JITTER_MS = 1000;
-const GLITCH_MS = 650;
+const PAUSE_MS = 400; // readable for a moment before the bugs show up
+const SEQ_MS = 2500; // bugs -> scan -> new headline
+const GLITCH_FIRST_MS = 700; // first glitch shortly after the sequence ends
+const GLITCH_EVERY_MS = 900; // gap after each glitch, so a new one starts every 1.2-2s
+const GLITCH_JITTER_MS = 800;
+const GLITCH_MS = 320;
+const GLITCH_TONES = ['red', 'white', 'amber'];
 
-// sequence timeline (p = 0 -> 1 as you scroll through the hero)
+// sequence timeline (p = 0 -> 1 over SEQ_MS)
 const BUG_START = 0.06; // letters start turning into bugs
 const BUG_SPREAD = 0.3;
 const SCAN_START = 0.48; // same numbers as .hero-scan in index.css
 const SCAN_SPEED = 4;
 const DECODE_START = 0.74; // second headline turns from 1s and 0s into letters
 const DECODE_SPREAD = 0.16;
-const DONE_AT = 0.92; // every letter of the new headline has decoded
 
 // same index -> same number every render, so letters don't flicker randomly
 function seeded(n) {
@@ -33,16 +35,40 @@ function bit(i, step) {
 
 const clamp01 = (n) => Math.min(1, Math.max(0, n));
 
-// splits the lines into letters, remembering the line each one is on
+// splits the lines into letters, remembering the line and word each one is in
 function toLetters(lines, offset) {
   const out = [];
+  let word = 0;
   lines.forEach((line, row) => {
     [...line].forEach((char, col) => {
+      if (char === ' ') word++;
       const i = offset + out.length;
-      out.push({ char, row, col, i, r: seeded(i), kind: Math.floor(seeded(i + 999) * 3) });
+      out.push({ char, row, col, i, word, r: seeded(i), kind: Math.floor(seeded(i + 999) * 3) });
     });
+    word++;
   });
   return out;
+}
+
+const randomItem = (list) => list[Math.floor(Math.random() * list.length)];
+
+// one letter from every word so the glitch is spread over the whole headline,
+// plus 1-2 extra, then 1-2 of them turn into bugs and the rest into 1s and 0s
+function pickGlitch(letters) {
+  const usable = letters.filter(l => /\w/.test(l.char));
+  const words = [...new Set(usable.map(l => l.word))];
+  const picked = words.map(w => randomItem(usable.filter(l => l.word === w)));
+  const size = picked.length + 1 + Math.floor(Math.random() * 2);
+  while (picked.length < size) {
+    const l = randomItem(usable);
+    if (!picked.includes(l)) picked.push(l);
+  }
+  for (let n = picked.length - 1; n > 0; n--) {
+    const m = Math.floor(Math.random() * (n + 1));
+    [picked[n], picked[m]] = [picked[m], picked[n]];
+  }
+  const bugs = 1 + Math.floor(Math.random() * 2);
+  return new Map(picked.map((l, n) => [l.i, n < bugs ? 'bug' : 'bin']));
 }
 
 function Bug({ kind, red }) {
@@ -77,27 +103,31 @@ function Bug({ kind, red }) {
   );
 }
 
-function Letter({ letter, state, step }) {
+function Letter({ letter, state, step, glitched }) {
   if (letter.char === ' ') return ' ';
   let over = null;
   if (state === 'bin') over = bit(letter.i, step);
   if (state === 'bug' || state === 'caught') over = <Bug kind={letter.kind} red={letter.r > 0.7} />;
 
+  // glitched letters flash a different colour on every flicker step
+  let cls = `ch is-${state}`;
+  if (glitched) cls += ` glitching tone-${GLITCH_TONES[Math.floor(seeded(letter.i * 31 + step) * 3)]}`;
+
   return (
-    <span className={`ch is-${state}`} style={{ '--d': `${(letter.r * -0.9).toFixed(2)}s` }}>
+    <span className={cls} style={{ '--d': `${(letter.r * -0.9).toFixed(2)}s` }}>
       <span className="ch-real">{letter.char}</span>
       {over && <span className="ch-over">{over}</span>}
     </span>
   );
 }
 
-function Lines({ lines, letters, stateOf, step, className = '' }) {
+function Lines({ lines, letters, stateOf, step, glitch, className = '' }) {
   return (
     <span className={`hero-layer ${className}`}>
       {lines.map((line, row) => (
         <span key={row} className="hero-line">
           {letters.filter(l => l.row === row).map(l => (
-            <Letter key={l.i} letter={l} state={stateOf(l)} step={step} />
+            <Letter key={l.i} letter={l} state={stateOf(l)} step={step} glitched={!!glitch?.has(l.i)} />
           ))}
         </span>
       ))}
@@ -140,79 +170,68 @@ function StaticHero() {
 }
 
 function AnimatedHero() {
-  const ref = useRef(null);
-  const scrolled = useScrollProgress(ref);
   const [intro, setIntro] = useState(0);
+  const [p, setP] = useState(0);
   const [tick, setTick] = useState(0);
 
   const first = useMemo(() => toLetters(FIRST, 0), []);
   const second = useMemo(() => toLetters(SECOND, 500), []);
 
-  // only the first headline decodes on load, the rest follows the scroll
+  // plays once on load: decode, short pause, then bugs, scan and the new headline
   useEffect(() => {
     let frame = 0;
     const begin = performance.now();
+    const total = INTRO_MS + PAUSE_MS + SEQ_MS;
     function run(now) {
       const elapsed = now - begin;
       setIntro(Math.min(1, elapsed / INTRO_MS));
+      setP(clamp01((elapsed - INTRO_MS - PAUSE_MS) / SEQ_MS));
       setTick(Math.floor(elapsed / 70));
-      if (elapsed < INTRO_MS) frame = requestAnimationFrame(run);
+      if (elapsed < total) frame = requestAnimationFrame(run);
     }
     frame = requestAnimationFrame(run);
-    // background tabs pause animation frames; still end on the real headline
-    const fallback = setTimeout(() => setIntro(1), INTRO_MS + 300);
+    // background tabs pause animation frames; still end on the final headline
+    const fallback = setTimeout(() => {
+      setIntro(1);
+      setP(1);
+    }, total + 300);
     return () => {
       cancelAnimationFrame(frame);
       clearTimeout(fallback);
     };
   }, []);
 
-  // scrolling during the intro doesn't change anything until it has finished
-  const p = intro >= 1 ? scrolled : 0;
-
-  // once the scroll sequence is complete, a few letters glitch every 4-5s: 1s and 0s only,
-  // then next time a mix of 1s, 0s and bugs, and so on
+  // after the sequence, 5-6 letters across the headline glitch every 1.2-2s
+  // and snap back after GLITCH_MS
   const [glitch, setGlitch] = useState(null);
-  const done = p >= DONE_AT;
+  const done = p >= 1;
   useEffect(() => {
     if (!done) return;
-    const letters = second.filter(l => l.char !== ' ');
-    let round = 0;
     let timer = 0;
     let flicker = 0;
 
-    function schedule() {
-      timer = setTimeout(fire, GLITCH_EVERY_MS + Math.random() * GLITCH_JITTER_MS);
+    function schedule(wait) {
+      timer = setTimeout(fire, wait);
     }
     function fire() {
-      const count = 2 + Math.floor(Math.random() * 3);
-      const picked = new Map();
-      while (picked.size < count) {
-        const l = letters[Math.floor(Math.random() * letters.length)];
-        const mixed = round % 2 === 1;
-        picked.set(l.i, mixed && picked.size % 2 === 1 ? 'bug' : 'bin');
-      }
-      round++;
-      setGlitch(picked);
+      setGlitch(pickGlitch(second));
       flicker = setInterval(() => setTick(t => t + 1), 70);
       timer = setTimeout(() => {
         clearInterval(flicker);
         setGlitch(null);
-        schedule();
+        schedule(GLITCH_EVERY_MS + Math.random() * GLITCH_JITTER_MS);
       }, GLITCH_MS);
     }
 
-    schedule();
+    schedule(GLITCH_FIRST_MS);
     return () => {
       clearTimeout(timer);
       clearInterval(flicker);
-      setGlitch(null);
     };
   }, [done, second]);
 
   const scan = clamp01((p - SCAN_START) * SCAN_SPEED);
-  // 1s and 0s change as you scroll; the intro and the glitch flicker on the timer
-  const step = intro < 1 || glitch ? tick : Math.round(p * 100);
+  const step = tick;
 
   function firstState(l) {
     // the scan line passes a row once it's moved past the middle of it
@@ -240,7 +259,7 @@ function AnimatedHero() {
   else if (bugs > 0) status = `${bugs} bugs found`;
 
   return (
-    <section ref={ref} className={`hero-seq hero-pinned${intro < 1 ? ' is-intro' : ''}`}>
+    <section className="hero-seq" style={{ '--p': p }}>
       <div className="hero-stage">
         <div className="hero-inner">
           <p className="hero-status" aria-hidden="true">&gt; {status}</p>
@@ -248,7 +267,7 @@ function AnimatedHero() {
             <span className="sr-only">Find security flaws before they ship. Falco catches them first.</span>
             <span aria-hidden="true" style={{ display: 'contents' }}>
               <Lines lines={FIRST} letters={first} stateOf={firstState} step={step} />
-              <Lines lines={SECOND} letters={second} stateOf={secondState} step={step} className="hero-accent" />
+              <Lines lines={SECOND} letters={second} stateOf={secondState} step={step} glitch={glitch} className="hero-accent" />
               <span className="hero-scan" />
             </span>
           </h1>

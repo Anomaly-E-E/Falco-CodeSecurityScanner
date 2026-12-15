@@ -661,31 +661,21 @@ a.tag:hover { color: var(--text); text-decoration: none; border-color: var(--tex
 .section-head .lead { margin: 0 auto; }
 
 /* ========== hero sequence ========== */
-/* the first headline decodes on load, then scrolling drives the rest: --p (0 -> 1) moves the scan line,
+/* plays by itself on load; --p (0 -> 1) drives the scan line,
    HeroSequence.jsx decides what each letter shows.
    pulled up under the top bar so the spacing below the bar is set by .hero-inner */
 .hero-seq { position: relative; margin-top: calc(-1 * var(--nav-height)); }
 .hero-stage { display: flex; }
-/* the hero is tall and the stage sticks while you scroll through it, --p (0 -> 1) is set by useScrollProgress */
-.hero-pinned { height: 220vh; }
-.hero-pinned .hero-stage {
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  height: 100svh;
-  align-items: center;
-}
-.hero-pinned .hero-inner { padding-top: calc(var(--nav-height) + 24px); padding-bottom: 24px; }
-.hero-pinned.is-intro .hero-scan { opacity: 0; }
 .hero-inner {
   max-width: 1140px;
   width: 100%;
   margin: 0 auto;
-  padding: calc(var(--nav-height) + 140px) 24px 72px;
+  /* short top/bottom so the stats, marquee and the top of the threat feed fit on a laptop screen */
+  padding: calc(var(--nav-height) + clamp(28px, 6vh, 56px)) 24px 32px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 22px;
+  gap: 16px;
 }
 .hero-status {
   font-family: var(--font-mono);
@@ -699,7 +689,7 @@ a.tag:hover { color: var(--text); text-decoration: none; border-color: var(--tex
 .hero-title {
   position: relative;
   display: grid;
-  font-size: clamp(2.4rem, 6vw, 4.4rem);
+  font-size: clamp(2.4rem, min(6vw, 9vh), 4.4rem);
   line-height: 1.04;
   font-weight: 700;
   letter-spacing: -0.035em;
@@ -735,6 +725,18 @@ a.tag:hover { color: var(--text); text-decoration: none; border-color: var(--tex
 }
 .hero-accent { color: var(--accent); }
 
+/* glitch after the sequence: letters jolt and flash red / white / amber for a moment */
+.ch.glitching { animation: jolt 0.14s steps(2) infinite; }
+.ch.glitching .ch-over { opacity: 1; text-shadow: 0 0 12px currentColor; }
+.ch.glitching .bug { transition: none; filter: drop-shadow(0 0 4px currentColor); }
+.ch.tone-red .ch-over, .ch.tone-red .bug { color: var(--high); }
+.ch.tone-white .ch-over, .ch.tone-white .bug { color: #fff; }
+.ch.tone-amber .ch-over, .ch.tone-amber .bug { color: var(--accent); }
+@keyframes jolt {
+  0% { transform: translate(-2px, 1px); }
+  50% { transform: translate(2px, -1px); }
+}
+
 .hero-scan {
   position: absolute;
   left: -12px;
@@ -750,12 +752,10 @@ a.tag:hover { color: var(--text); text-decoration: none; border-color: var(--tex
 }
 .hero-inner .lead { max-width: 56ch; }
 /* the subtitle and buttons dim a little once the sequence is done and the page moves on */
-.hero-rest { display: flex; flex-direction: column; gap: 18px; align-items: flex-start; }
+.hero-rest { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
 @media (max-width: 760px) {
-  .hero-inner { padding: calc(var(--nav-height) + 84px) 16px 56px; gap: 18px; }
+  .hero-inner { padding: calc(var(--nav-height) + 40px) 16px 28px; gap: 14px; }
   .hero-title { font-size: clamp(2.1rem, 10.5vw, 2.6rem); }
-  .hero-pinned { height: 160vh; }
-  .hero-pinned .hero-inner { padding-bottom: 16px; }
 }
 
 /* small parts of the product window, also used by the scroll story */
@@ -778,7 +778,7 @@ a.tag:hover { color: var(--text); text-decoration: none; border-color: var(--tex
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
 }
-.stat-item { padding: 22px 24px; border-left: 1px solid var(--border); font-family: var(--font-mono); }
+.stat-item { padding: 14px 24px; border-left: 1px solid var(--border); font-family: var(--font-mono); }
 .stat-item:first-child { border-left: none; padding-left: 0; }
 .stat-value { font-size: 1.75rem; line-height: 1.2; font-weight: 500; color: var(--accent); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .stat-label { margin-top: 4px; font-size: var(--fs-tag); color: var(--text-faint); }
@@ -786,7 +786,7 @@ a.tag:hover { color: var(--text); text-decoration: none; border-color: var(--tex
 @media (max-width: 760px) {
   .stat-line { padding: 0 16px; }
   .stat-line-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .stat-item { padding: 18px 16px; }
+  .stat-item { padding: 14px 16px; }
   .stat-item:first-child { padding-left: 16px; }
   .stat-item:nth-child(odd) { border-left: none; padding-left: 0; }
   .stat-item:nth-child(n + 3) { border-top: 1px solid var(--border); }
@@ -814,7 +814,7 @@ a.tag:hover { color: var(--text); text-decoration: none; border-color: var(--tex
   flex-shrink: 0;
   align-items: center;
   gap: 28px;
-  padding: 14px 28px 14px 0;
+  padding: 10px 28px 10px 0;
   font-family: var(--font-mono);
   font-size: var(--fs-tag);
   color: var(--text-faint);
@@ -825,7 +825,7 @@ a.tag:hover { color: var(--text); text-decoration: none; border-color: var(--tex
 @keyframes marquee { to { transform: translateX(-50%); } }
 @media (max-width: 760px) {
   .marquee { padding: 0 16px; }
-  .marquee-list { gap: 20px; padding: 12px 20px 12px 0; font-size: 0.6875rem; }
+  .marquee-list { gap: 20px; padding: 9px 20px 9px 0; font-size: 0.6875rem; }
   .marquee-list li { gap: 20px; }
 }
 
@@ -874,8 +874,9 @@ a.tag:hover { color: var(--text); text-decoration: none; border-color: var(--tex
 }
 .tint-plain { color: var(--text); background: rgba(255, 255, 255, 0.07); }
 
-/* pinned scroll story: the section is tall, the stage sticks, --p (0 -> 1) drives it */
-.story { height: 260vh; position: relative; }
+/* pinned scroll story: the section is tall, the stage sticks, --p (0 -> 1) drives it.
+   --p starts as the section comes in from the bottom, so the runway can be short */
+.story { height: 130vh; position: relative; }
 /* capped height, stuck in the middle of the screen, so tall windows don't get a big empty band */
 .story-stage {
   --stage-h: min(100vh, 640px);
@@ -918,8 +919,8 @@ a.tag:hover { color: var(--text); text-decoration: none; border-color: var(--tex
 
 .story-window-wrap {
   /* code is there from the start, the scan sweeps through the middle, then the fix slides in */
-  --sweep: clamp(0, calc((var(--p, 0) - 0.25) * 2.5), 1);
-  --fix: clamp(0, calc((var(--p, 0) - 0.66) * 3), 1);
+  --sweep: clamp(0, calc((var(--p, 0) - 0.42) * 3), 1);
+  --fix: clamp(0, calc((var(--p, 0) - 0.8) * 5), 1);
   position: relative;
   padding-bottom: 120px;
 }
@@ -996,7 +997,7 @@ a.tag:hover { color: var(--text); text-decoration: none; border-color: var(--tex
 }
 
 /* big statement: each word brightens as you scroll through */
-.statement { height: 150vh; position: relative; }
+.statement { height: 120vh; position: relative; }
 .statement-stage { --stage-h: min(100vh, 460px); position: sticky; top: calc((100vh - var(--stage-h)) / 2); height: var(--stage-h); display: flex; align-items: center; justify-content: center; padding: 0 24px; }
 .statement-text {
   max-width: 900px;
@@ -1008,7 +1009,8 @@ a.tag:hover { color: var(--text); text-decoration: none; border-color: var(--tex
   text-wrap: balance;
 }
 .statement-word {
-  opacity: clamp(0.22, calc(var(--p, 1) * 1.4 * (var(--n) + 1) - var(--i)), 1);
+  /* --p counts from when the section comes in, so wait until the text is well on screen */
+  opacity: clamp(0.22, calc((var(--p, 1) - 0.4) * 2 * (var(--n) + 1) - var(--i)), 1);
   transition: opacity 0.15s linear;
 }
 @media (max-width: 760px) {
@@ -1096,8 +1098,7 @@ a.tag:hover { color: var(--text); text-decoration: none; border-color: var(--tex
 .no-motion { scroll-behavior: auto; }
 .no-motion *, .no-motion *::before, .no-motion *::after { animation: none !important; transition: none !important; }
 .no-motion .reveal { opacity: 1; transform: none; }
-.no-motion .story, .no-motion .statement, .no-motion .hero-pinned { height: auto; }
-.no-motion .hero-pinned .hero-stage { position: static; height: auto; }
+.no-motion .story, .no-motion .statement { height: auto; }
 .no-motion .story { padding: 72px 16px; }
 .no-motion .story-stage { display: none; }
 .no-motion .story-stacked { display: block; max-width: 760px; margin: 0 auto; }
@@ -1116,7 +1117,10 @@ a.tag:hover { color: var(--text); text-decoration: none; border-color: var(--tex
 .no-motion .marquee-list li:last-child::after { display: none; }
 
 /* ========== recent CVEs: threat feed window ========== */
-.cve-wrap { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 48px; align-items: center; }
+/* sits right under the marquee so its top shows on first load */
+.section.cve-section { padding-top: 32px; }
+/* top-aligned so the heading is level with the top of the feed */
+.cve-wrap { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 48px; align-items: start; }
 .cve-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .cve-copy .lead { max-width: 46ch; }
 .cve-kicker { font-family: var(--font-mono); font-size: var(--fs-tag); color: var(--accent); }
