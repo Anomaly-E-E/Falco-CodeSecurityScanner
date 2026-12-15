@@ -8,16 +8,15 @@ export default function ProtectedRoute() {
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
+      <div className="center-state" style={{ minHeight: '100vh' }}>
         <LoadingSpinner />
       </div>
     );
   }
 
-  // auth disabled for testing
-  // if (!user) {
-  //   return <Navigate to="/login" replace />;
-  // }
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
 
   return <Outlet />;
 }
