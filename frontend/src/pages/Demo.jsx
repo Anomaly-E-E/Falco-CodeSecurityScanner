@@ -27,6 +27,7 @@ export default function Demo() {
       <div className="row" style={{ marginBottom: 20, gap: 8 }}>
         {DEMO_SAMPLES.map(s => (
           <button
+            type="button"
             key={s.id}
             className={`btn btn-small ${s.id === sampleId ? 'btn-ghost' : 'btn-link'}`}
             onClick={() => setSampleId(s.id)}

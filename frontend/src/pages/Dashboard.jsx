@@ -69,7 +69,7 @@ export default function Dashboard() {
           <h2 className="label">Code</h2>
           <CodeEditor value={code} onChange={setCode} disabled={scanning} />
 
-          <button onClick={handleScan} disabled={!canScan} className="btn btn-primary btn-block" style={{ marginTop: 12 }}>
+          <button type="button" onClick={handleScan} disabled={!canScan} className="btn btn-primary btn-block" style={{ marginTop: 12 }}>
             {scanning ? 'Scanning...' : 'Scan code'}
           </button>
 

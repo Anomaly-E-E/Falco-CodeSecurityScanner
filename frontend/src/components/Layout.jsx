@@ -20,7 +20,7 @@ export default function Layout() {
         <div className="row" style={{ gap: 16, flexWrap: 'nowrap' }}>
           <CreditsBadge credits={user?.credits ?? null} />
           <span className="muted small nav-email">{user?.email}</span>
-          <button className="btn-link" onClick={handleLogout}>Sign out</button>
+          <button type="button" className="btn-link" onClick={handleLogout}>Sign out</button>
         </div>
       </nav>
 
